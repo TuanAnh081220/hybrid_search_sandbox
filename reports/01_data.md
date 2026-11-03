@@ -18,6 +18,44 @@ Each dataset has three parts:
 The labels are the answer key. Every score in this lab compares what our
 search returned with these labels. We only use the official test queries.
 
+## A peek at the raw records
+
+Each part is a table of records. Here is one of each, exactly as loaded from
+Hugging Face (long text cut with "..."). The ids are what link them.
+
+**SciFact**
+
+```json
+// documents ("corpus"): 5,183 records
+{"_id": "37549932",
+ "title": "Antiapoptotic BCL-2 is required for maintenance of a model leukemia.",
+ "text": "Resistance to apoptosis, often achieved by the overexpression of antiapoptotic proteins, is common and perhaps required in the genesis of cancer. However, it remains uncertain whether apoptotic defects are essential for tumor maintenance. ..."}
+
+// queries: the query has no title, only text
+{"_id": "1088", "title": "",
+ "text": "Silencing of Bcl2 is important for the maintenance and progression of tumors."}
+
+// labels ("qrels"): query 1088 -> document 37549932 is relevant (score 1)
+{"query-id": 1088, "corpus-id": 37549932, "score": 1}
+```
+
+**NFCorpus**: same three formats, but ids are text and labels are graded.
+
+```json
+// a query with 8 labeled documents
+{"_id": "PLAIN-430", "title": "",
+ "text": "Are krill oil supplements better than fish oil capsules?"}
+
+// labels: score 2 = very relevant, 1 = relevant
+{"query-id": "PLAIN-430", "corpus-id": "MED-927", "score": 2}
+// MED-927: "Evaluation of the effects of Neptune Krill Oil on the clinical course of hyperlipidemia."
+{"query-id": "PLAIN-430", "corpus-id": "MED-928", "score": 2}
+// MED-928: "Incorporation of EPA and DHA into plasma phospholipids in response to different omega-3 fa..."
+```
+
+Any document without a label for a query counts as not relevant. When we
+search, we combine `title` and `text` into one string per document.
+
 ## The two datasets side by side
 
 | | SciFact | NFCorpus |
