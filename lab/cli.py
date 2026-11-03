@@ -41,10 +41,10 @@ def _score(args: argparse.Namespace) -> None:
 
 
 def _fuse(args: argparse.Namespace) -> None:
-    from lab.search.fusion.offline import run_sweep
+    from lab.search.fusion.offline import run_tuning
 
     cfg = yaml.safe_load(Path(args.config).read_text())
-    run_sweep(cfg, datasets=args.datasets)
+    run_tuning(cfg, datasets=args.datasets)
 
 
 def _plot(args: argparse.Namespace) -> None:

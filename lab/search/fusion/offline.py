@@ -2,7 +2,7 @@
 
 `lab fuse configs/search/tuning/fusion.yaml` loads e.g. bm25.trec and
 dense.trec for each dataset, runs every fusion setting in the grid per query,
-and scores each one. No search runs, so a whole sweep takes seconds. The
+and scores each one. No search runs, so trying every setting takes seconds. The
 live path (`lab search` with a `fusion:` block) calls the same Fuser classes.
 
 Every setting tried goes to results/tuning/<name>.csv, parameters as columns
@@ -52,7 +52,7 @@ def load_inputs(dataset: str, names: list[str], depth: int) -> dict[str, list[li
     return {q: [r.get(q, [])[:depth] for r in loaded] for q in queries}
 
 
-def run_sweep(cfg: dict[str, Any], datasets: list[str] | None = None) -> pd.DataFrame:
+def run_tuning(cfg: dict[str, Any], datasets: list[str] | None = None) -> pd.DataFrame:
     settings = expand_grid(cfg["grid"])
     depth = cfg.get("depth", 1000)
     rows = []

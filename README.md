@@ -15,8 +15,8 @@ uv run lab --help                                # every command
 uv run lab search configs/search/bm25.yaml       # search + score
 uv run lab search configs/search/dense.yaml
 uv run lab score                                 # re-score saved rankings, no searching
-uv run lab fuse configs/search/sweeps/fusion.yaml  # fusion sweep over saved rankings
-uv run lab plot fusion                           # -> plots/fusion_alpha_<dataset>.png
+uv run lab fuse configs/search/tuning/fusion.yaml  # try every fusion setting on saved results
+uv run lab plot fusion                           # -> results/plots/fusion_alpha_<dataset>.png
 uv run pytest                                    # fusion checks, incl. against ranx
 ```
 
@@ -25,8 +25,8 @@ uv run pytest                                    # fusion checks, incl. against 
 Two jobs, joined by a saved file:
 
 ```
-configs/search/x.yaml ──lab search──> rankings/<dataset>/x.trec ──score vs labels──> scores.csv
-                                      (ranked doc ids per query)
+configs/search/x.yaml ──lab search──> results/retrieved/<dataset>/x.trec ──score vs labels──> results/scores.csv
+                                      (top docs per query, in order)
 ```
 
 - **Search** answers "what did the system return?": it saves, for every test query, the ranked doc ids and scores.
@@ -69,22 +69,25 @@ lab/
     retrievers/    interface.py, bm25.py, dense.py
       embedders/     interface.py, sbert.py
       vector_stores/ interface.py, faiss_store.py, numpy_store.py
-    fusion/        interface.py, rrf.py, convex.py, normalize.py, offline.py (sweeps)
+    fusion/        interface.py, rrf.py, convex.py, normalize.py, offline.py (tuning)
     rerankers/     interface.py, none.py (cross-encoder lands Wednesday)
     registry.py    config `type:` -> class, for every search component
     searcher.py    retrievers -> fusion -> reranker
     experiment.py  config -> rankings -> scores
     evaluate.py    nDCG@10, Recall@100, MRR@10 -> scores.csv
     rankings.py    save/load rankings (TREC format)
-    plots.py       plots from sweep results
+    plots.py       plots from tuning results
   agents/        phase 2
   inference/     phase 2
   cli.py         the `lab` command
-configs/search/  one YAML per search experiment (agents/, inference/ later)
-configs/search/sweeps/  grids for `lab fuse`
-scores.csv       one row per dataset x config, committed
-sweeps/, plots/  sweep tables and plots, committed
-rankings/, cache/  saved rankings and doc embeddings (gitignored, rebuilt by `lab search`)
+configs/search/  one YAML per search experiment; tuning/ for `lab fuse`
+reports/         plain-language write-ups: data, metrics, baselines, fusion, ...
+results/
+  scores.csv     headline numbers, one row per dataset x experiment
+  retrieved/     top docs each experiment returned per query (gitignored, rebuilt)
+  tuning/        every setting tried while tuning a knob (e.g. fusion.csv)
+  plots/         figures used by the reports
+cache/           doc embeddings (gitignored, rebuilt)
 ```
 
 Dependencies point one way: `agents` uses `search` and `inference`; `search`
@@ -93,6 +96,15 @@ never imports either.
 **Adding an option** (a fusion method, reranker, vector DB): implement the
 `interface.py` in its folder, put the class beside its siblings, add one line
 to `lab/search/registry.py`, then pick it by `type:` in a config.
+
+## Reports
+
+Start here if you want the story rather than the code:
+
+1. [The data](reports/01_data.md)
+2. [What we measure](reports/02_metrics.md)
+3. [Starting point: BM25 and dense](reports/03_baselines.md)
+4. [Combining them: fusion](reports/04_fusion.md)
 
 ## Results so far
 
@@ -107,14 +119,14 @@ to `lab/search/registry.py`, then pick it by `type:` in a config.
 | NFCorpus | dense | 0.343 | 0.311 | 0.527 | 17 |
 | NFCorpus | bm25 | 0.318 | 0.246 | 0.521 | 1 |
 
-Fusion findings (`sweeps/fusion.csv`, `plots/`):
+Fusion findings (`results/tuning/fusion.csv`, `results/plots/`; full write-up in `reports/04_fusion.md`):
 
 1. Hybrid beats both single retrievers on both datasets: +2.3 nDCG@10 points over dense on SciFact, +2.2 on NFCorpus. Fusion adds no measurable latency (hybrid ≈ BM25 + dense, within timing noise); the time is dense query encoding.
 2. Tuned convex beats RRF (k 60) by 1.7 points on SciFact and 0.3 on NFCorpus. The α curve is a hump peaking at 0.5 to 0.7, right of centre because dense is the stronger retriever.
 3. α transfers. SciFact's best (0.5, min-max) scores 0.3646 on NFCorpus against that dataset's own best 0.3660 (α 0.6); NFCorpus's best scores 0.7298 on SciFact. Both still beat RRF, so the reported convex numbers are not just tuned on the test set. Min-max and z-score are within 0.5 points at their best α.
 4. RRF barely cares about k: 0.719 to 0.727 on SciFact, 0.360 to 0.366 on NFCorpus across k = 1 to 100.
 
-![alpha sweep, SciFact](plots/fusion_alpha_scifact.png)
+![nDCG@10 vs alpha, SciFact](results/plots/fusion_alpha_scifact.png)
 
 ## Metrics
 
@@ -126,7 +138,7 @@ Fusion findings (`sweeps/fusion.csv`, `plots/`):
 
 | Here | In IR papers |
 |---|---|
-| rankings | run, run file |
+| retrieved results, rankings | run, run file |
 | labels | qrels |
 | `num_candidates` | first-stage depth |
 | `Searcher` | retrieval pipeline |
