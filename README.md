@@ -109,7 +109,7 @@ to `lab/search/registry.py`, then pick it by `type:` in a config.
 
 Fusion findings (`sweeps/fusion.csv`, `plots/`):
 
-1. Hybrid beats both single retrievers on both datasets: +2.3 nDCG@10 points over dense on SciFact, +2.2 on NFCorpus. Fusion itself costs under 1 ms; the time is dense query encoding.
+1. Hybrid beats both single retrievers on both datasets: +2.3 nDCG@10 points over dense on SciFact, +2.2 on NFCorpus. Fusion adds no measurable latency (hybrid ≈ BM25 + dense, within timing noise); the time is dense query encoding.
 2. Tuned convex beats RRF (k 60) by 1.7 points on SciFact and 0.3 on NFCorpus. The α curve is a hump peaking at 0.5 to 0.7, right of centre because dense is the stronger retriever.
 3. α transfers. SciFact's best (0.5, min-max) scores 0.3646 on NFCorpus against that dataset's own best 0.3660 (α 0.6); NFCorpus's best scores 0.7298 on SciFact. Both still beat RRF, so the reported convex numbers are not just tuned on the test set. Min-max and z-score are within 0.5 points at their best α.
 4. RRF barely cares about k: 0.719 to 0.727 on SciFact, 0.360 to 0.366 on NFCorpus across k = 1 to 100.
