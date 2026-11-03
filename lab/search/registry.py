@@ -22,7 +22,10 @@ VECTOR_STORES = Registry("vector store", {
     "numpy": f"{_S}.retrievers.vector_stores.numpy_store:NumpyStore",
 })
 
-FUSERS = Registry("fusion", {})          # rrf, convex land Wednesday
+FUSERS = Registry("fusion", {
+    "rrf": f"{_S}.fusion.rrf:RRF",
+    "convex": f"{_S}.fusion.convex:Convex",
+})
 
 RERANKERS = Registry("reranker", {
     "none": f"{_S}.rerankers.none:NoRerank",

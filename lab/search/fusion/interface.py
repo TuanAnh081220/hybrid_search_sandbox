@@ -6,9 +6,13 @@ from lab.common.types import Hit
 
 
 class Fuser(ABC):
-    """Merges several ranked lists into one (RRF, convex combination)."""
+    """Merges several ranked lists for the same query into one (RRF, convex).
+
+    `lists` are in retriever order, each sorted best first; returns the top
+    `k` of the merged list.
+    """
 
     name: str = "fuser"
 
     @abstractmethod
-    def fuse(self, runs: list[list[Hit]], k: int) -> list[Hit]: ...
+    def fuse(self, lists: list[list[Hit]], k: int) -> list[Hit]: ...
