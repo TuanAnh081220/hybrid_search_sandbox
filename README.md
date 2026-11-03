@@ -9,10 +9,27 @@ without a rewrite.
 
 ```bash
 uv sync
-uv run python run.py configs/bm25.yaml      # -> runs/<dataset>/bm25.trec
-uv run python run.py configs/dense.yaml     # -> runs/<dataset>/dense.trec
-uv run python evaluate.py                   # -> results.csv
+uv run hs-retrieve configs/bm25.yaml     # search + score -> runs/<dataset>/bm25.trec, results.csv
+uv run hs-retrieve configs/dense.yaml
+uv run hs-evaluate                       # re-score every saved run, no searching
 ```
+
+## Retrieve vs evaluate
+
+Two separate jobs, joined by the run file:
+
+```
+config.yaml ──hs-retrieve──> runs/<dataset>/<name>.trec ──score vs qrels──> results.csv
+                             (ranked doc ids per query)    (hs-retrieve does this
+                                                            right away; hs-evaluate
+                                                            redoes it from disk)
+```
+
+- **Retrieve** answers "what did the system return?": it runs the pipeline and saves, for every test query, the ranked doc ids and scores.
+- **Evaluate** answers "how good was that?": it compares those lists with the qrels (human labels of which docs are relevant) and computes metrics.
+
+Keeping them apart means a run is computed once and can be re-scored, fused
+with other runs, or reranked later without searching again.
 
 ## How a query flows
 
@@ -26,24 +43,41 @@ config skips the fuser; no reranker means the first-stage order is kept.
 
 ## Repo map
 
+```
+hybrid_search/
+  models/          interfaces and data types, one file per domain
+  retrieval/       Retriever implementations (bm25.py, dense.py), embedders/, stores/
+  fusion/          Fuser implementations (Wednesday: RRF, convex)
+  rerank/          Reranker implementations (none.py; Thursday: cross-encoder)
+  evaluation/      scoring (retrieval.py; phase 2 adds qa.py)
+  data/            dataset loaders (beir.py)
+  cli/             entry points, one per job (retrieve.py, evaluate.py; later agent.py, serve.py)
+  pipeline.py      chains retrievers -> fuser -> reranker
+  registry.py      config `type:` -> class
+  run_files.py     read/write TREC run files
+configs/           one YAML per experiment
+```
+
 | Path | What it does |
 |---|---|
-| `hybrid_search/base.py` | The contracts. `Doc` and `Hit` (doc id + score) are the data passed between stages. `Retriever`, `Fuser`, `Reranker` are the pipeline stages; `Embedder` and `VectorStore` are the two halves of a dense retriever. |
-| `hybrid_search/registry.py` | Maps a config `type` to a class (`"faiss"` -> `FaissStore`). Imports lazily, so torch and FAISS load only when used. A new provider is one line here, or a `"module:Class"` path in the YAML. |
-| `hybrid_search/pipeline.py` | `Pipeline` runs retrievers, then the fuser, then the reranker. `build_pipeline(cfg)` builds one from a config dict. |
-| `hybrid_search/data/load_beir.py` | Downloads a BEIR dataset from Hugging Face: corpus, test queries, and qrels (the human relevance labels). |
-| `hybrid_search/retrieval/bm25.py` | Lexical search with `bm25s`: stems words, drops stopwords, scores exact term matches. |
-| `hybrid_search/retrieval/dense.py` | Dense search: embeds docs once (cached in `indexes/`), embeds each query, asks the vector store for the nearest docs. |
-| `hybrid_search/retrieval/embedders.py` | `SentenceTransformerEmbedder`: bge-small by default, adds bge's query prefix, normalizes vectors, uses MPS on Apple Silicon. |
-| `hybrid_search/retrieval/stores/` | Vector stores. `faiss_store.py` (exact `flat` or approximate `hnsw`) and `numpy_store.py` (brute force, a reference to check a new backend against). |
-| `hybrid_search/fusion/` | Empty until Wednesday: RRF and convex combination. |
-| `hybrid_search/rerank/` | `NoRerank` today; the cross-encoder lands Thursday. |
-| `hybrid_search/runio.py` | Reads and writes TREC run files (`qid Q0 doc rank score tag`) plus a `.json` with timings. |
-| `run.py` | Config -> run file. Indexes the corpus, searches each test query one at a time, records latency. |
-| `evaluate.py` | Run files -> `results.csv`: nDCG@10, Recall@100, MRR@10 via `ranx`, plus latency. |
-| `configs/` | One YAML per experiment. `dense_numpy.yaml` shows a vector DB swap. |
-| `results.csv` | Metrics per dataset and run, committed so the numbers have history. |
-| `runs/`, `indexes/` | Cached run files and doc vectors (gitignored, rebuilt by `run.py`). |
+| `models/types.py` | `Doc` and `Hit` (doc id + score), the data passed between stages. |
+| `models/retriever.py`, `fuser.py`, `reranker.py` | The three pipeline stage interfaces. |
+| `models/embedder.py`, `vector_store.py` | The two halves of a dense retriever: which model makes vectors, and where they are stored and searched. |
+| `registry.py` | Maps a config `type` to a class (`"faiss"` -> `FaissStore`). Imports lazily. A new option is one line here, or a `"module:Class"` path in the YAML. |
+| `pipeline.py` | `Pipeline` runs retrievers, then the fuser, then the reranker. `build_pipeline(cfg)` builds one from a config. |
+| `data/beir.py` | Downloads a BEIR dataset: corpus, test queries, qrels. |
+| `retrieval/bm25.py` | Lexical search with `bm25s`: stems words, drops stopwords, scores exact term matches. |
+| `retrieval/dense.py` | Embeds docs once (cached in `indexes/`), embeds each query, asks the vector store for the nearest docs. |
+| `retrieval/embedders/sbert.py` | sentence-transformers embedder: bge-small by default, adds bge's query prefix, uses MPS on Apple Silicon. |
+| `retrieval/stores/` | `faiss_store.py` (exact `flat` or approximate `hnsw`) and `numpy_store.py` (brute force reference). |
+| `evaluation/retrieval.py` | nDCG@10, Recall@100, MRR@10 via `ranx`; upserts rows into `results.csv`. |
+| `cli/retrieve.py` (`hs-retrieve`) | Config -> run file -> scores. |
+| `cli/evaluate.py` (`hs-evaluate`) | Re-scores saved run files. |
+| `run_files.py` | TREC run files (`qid Q0 doc rank score tag`) plus a `.json` with timings. |
+
+Adding an option (a new fuser, reranker, vector DB): implement the interface
+from `models/`, put the class next to its siblings, add one line to
+`registry.py`, then pick it by `type:` in a config.
 
 ## Why run files
 

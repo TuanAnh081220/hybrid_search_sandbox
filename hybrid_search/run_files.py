@@ -8,12 +8,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hybrid_search.base import Hit
+from hybrid_search.models import Hit
 
-Run = dict[str, list[Hit]]
+RunDict = dict[str, list[Hit]]  # query_id -> ranked hits
 
 
-def write_run(path: Path, run: Run, tag: str) -> None:
+def write_run(path: Path, run: RunDict, tag: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as f:
         for qid, hits in run.items():
@@ -21,8 +21,8 @@ def write_run(path: Path, run: Run, tag: str) -> None:
                 f.write(f"{qid} Q0 {h.doc_id} {rank} {h.score:.6f} {tag}\n")
 
 
-def read_run(path: Path) -> Run:
-    run: Run = {}
+def read_run(path: Path) -> RunDict:
+    run: RunDict = {}
     with path.open() as f:
         for line in f:
             qid, _, doc_id, _, score, _ = line.split()

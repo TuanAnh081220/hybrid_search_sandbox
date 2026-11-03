@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from sentence_transformers import SentenceTransformer
 
-from hybrid_search.base import Embedder
+from hybrid_search.models import Embedder
 
 
 def _default_device() -> str:

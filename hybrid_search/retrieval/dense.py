@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from hybrid_search.base import Doc, Embedder, Hit, Retriever, VectorStore
+from hybrid_search.models import Doc, Embedder, Hit, Retriever, VectorStore
 from hybrid_search.registry import EMBEDDERS, VECTOR_STORES
 
 

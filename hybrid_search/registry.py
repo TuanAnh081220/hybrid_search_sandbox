@@ -41,7 +41,7 @@ RETRIEVERS = Registry("retriever", {
 })
 
 EMBEDDERS = Registry("embedder", {
-    "sentence-transformers": "hybrid_search.retrieval.embedders:SentenceTransformerEmbedder",
+    "sentence-transformers": "hybrid_search.retrieval.embedders.sbert:SentenceTransformerEmbedder",
 })
 
 VECTOR_STORES = Registry("vector store", {
@@ -52,5 +52,5 @@ VECTOR_STORES = Registry("vector store", {
 FUSERS = Registry("fuser", {})          # rrf, convex land Wednesday
 
 RERANKERS = Registry("reranker", {
-    "none": "hybrid_search.rerank.base:NoRerank",
+    "none": "hybrid_search.rerank.none:NoRerank",
 })

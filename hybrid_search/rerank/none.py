@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from hybrid_search.base import Hit, Reranker
+from hybrid_search.models import Hit, Reranker
 
 
 class NoRerank(Reranker):

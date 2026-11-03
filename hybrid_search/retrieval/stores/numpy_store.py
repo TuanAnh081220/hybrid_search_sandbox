@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from hybrid_search.base import Hit, VectorStore
+from hybrid_search.models import Hit, VectorStore
 
 
 class NumpyStore(VectorStore):

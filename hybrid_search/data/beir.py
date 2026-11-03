@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from datasets import load_dataset
 
-from hybrid_search.base import Doc
+from hybrid_search.models import Doc
 
 
 @dataclass

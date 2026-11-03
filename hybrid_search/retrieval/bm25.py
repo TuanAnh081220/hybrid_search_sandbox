@@ -9,7 +9,7 @@ from __future__ import annotations
 import bm25s
 import Stemmer
 
-from hybrid_search.base import Doc, Hit, Retriever
+from hybrid_search.models import Doc, Hit, Retriever
 
 
 class BM25Retriever(Retriever):

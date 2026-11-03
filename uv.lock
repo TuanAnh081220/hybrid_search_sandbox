@@ -1094,7 +1094,7 @@ wheels = [
 [[package]]
 name = "hybrid-search"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "bm25s" },
     { name = "datasets" },
