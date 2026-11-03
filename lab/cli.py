@@ -2,9 +2,11 @@
 
     uv run lab search configs/search/dense.yaml        # search + score
     uv run lab search configs/search/bm25.yaml --datasets scifact
-    uv run lab score                                   # re-score saved rankings
-    uv run lab fuse configs/search/sweeps/fusion.yaml  # fusion sweep over saved rankings
+    uv run lab score                                   # re-score saved results
+    uv run lab fuse configs/search/tuning/fusion.yaml  # try every fusion setting on saved results
     uv run lab plot fusion                             # nDCG@10 vs alpha plots
+
+Outputs go under results/ (see lab/common/paths.py).
 
 Each subcommand only parses arguments and calls into its module, so phase 2
 adds `lab agent` and `lab serve` here without new logic in this file.
@@ -56,22 +58,22 @@ def main() -> None:
     ap = argparse.ArgumentParser(prog="lab", description="Hybrid search, agents and inference sandbox.")
     sub = ap.add_subparsers(dest="command", required=True, metavar="<command>")
 
-    p = sub.add_parser("search", help="run a search config on its datasets, save rankings, score them")
+    p = sub.add_parser("search", help="run a search config on its datasets, save what it retrieved, score it")
     p.add_argument("config", help="e.g. configs/search/dense.yaml")
     p.add_argument("--datasets", nargs="+", help="override the config's dataset list")
-    p.add_argument("--no-score", action="store_true", help="only save rankings")
+    p.add_argument("--no-score", action="store_true", help="only save what was retrieved")
     p.set_defaults(func=_search)
 
-    p = sub.add_parser("score", help="re-score saved rankings into scores.csv, no searching")
-    p.add_argument("rankings", nargs="*", type=Path, help="ranking files (default: all under rankings/)")
+    p = sub.add_parser("score", help="re-score saved results into results/scores.csv, no searching")
+    p.add_argument("rankings", nargs="*", type=Path, help="files under results/retrieved/ (default: all)")
     p.set_defaults(func=_score)
 
-    p = sub.add_parser("fuse", help="sweep fusion settings over saved rankings, no searching")
-    p.add_argument("config", help="e.g. configs/search/sweeps/fusion.yaml")
+    p = sub.add_parser("fuse", help="try every fusion setting in a tuning config on saved results, no searching")
+    p.add_argument("config", help="e.g. configs/search/tuning/fusion.yaml")
     p.add_argument("--datasets", nargs="+", help="override the config's dataset list")
     p.set_defaults(func=_fuse)
 
-    p = sub.add_parser("plot", help="draw plots from sweep results")
+    p = sub.add_parser("plot", help="draw plots from tuning results into results/plots/")
     p.add_argument("what", choices=["fusion"])
     p.set_defaults(func=_plot)
 

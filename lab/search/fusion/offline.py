@@ -1,12 +1,13 @@
 """Offline fusion: merge saved rankings instead of searching again.
 
-`lab fuse configs/search/sweeps/fusion.yaml` loads e.g. bm25.trec and
+`lab fuse configs/search/tuning/fusion.yaml` loads e.g. bm25.trec and
 dense.trec for each dataset, runs every fusion setting in the grid per query,
 and scores each one. No search runs, so a whole sweep takes seconds. The
 live path (`lab search` with a `fusion:` block) calls the same Fuser classes.
 
-Results go to sweeps/<name>.csv with the parameters as columns (for plots).
-Only the best setting per method and dataset has its rankings saved.
+Every setting tried goes to results/tuning/<name>.csv, parameters as columns
+(for plots). Only the best setting per method and dataset has its retrieved
+docs saved.
 """
 
 from __future__ import annotations
@@ -19,11 +20,11 @@ import pandas as pd
 from tqdm import tqdm
 
 from lab.common.datasets import load_beir
+from lab.common.paths import TUNING
 from lab.search import rankings as rk
 from lab.search.evaluate import score
 from lab.search.registry import FUSERS
 
-SWEEPS = Path("sweeps")
 
 
 def expand_grid(grid: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -76,8 +77,8 @@ def run_sweep(cfg: dict[str, Any], datasets: list[str] | None = None) -> pd.Data
             print(f"  best {name} on {ds}: nDCG@10 {ndcg}")
 
     table = pd.DataFrame(rows)
-    SWEEPS.mkdir(exist_ok=True)
-    out = SWEEPS / f"{cfg['name']}.csv"
+    TUNING.mkdir(parents=True, exist_ok=True)
+    out = TUNING / f"{cfg['name']}.csv"
     table.to_csv(out, index=False)
     print(f"wrote {out} ({len(table)} rows)")
     return table

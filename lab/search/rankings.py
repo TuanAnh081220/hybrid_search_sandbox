@@ -1,7 +1,7 @@
 """Rankings: for each query, the ranked doc ids a searcher returned.
 
-Saved one file per (dataset, config) as rankings/<dataset>/<name>.trec, in
-the standard TREC format (IR papers call this a "run file"):
+Saved one file per (dataset, config) as results/retrieved/<dataset>/<name>.trec,
+in the standard TREC format (IR papers call this a "run file"):
 
     query_id Q0 doc_id rank score name
 
@@ -14,11 +14,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from lab.common.paths import RETRIEVED
 from lab.common.types import Hit
 
 Rankings = dict[str, list[Hit]]  # query_id -> ranked hits
 
-ROOT = Path("rankings")
+ROOT = RETRIEVED
 
 
 def path_for(dataset: str, name: str) -> Path:

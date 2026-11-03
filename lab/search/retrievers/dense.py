@@ -16,6 +16,7 @@ from typing import Any
 
 import numpy as np
 
+from lab.common.paths import CACHE
 from lab.common.types import Doc, Hit
 from lab.search.retrievers.embedders.interface import Embedder
 from lab.search.retrievers.interface import Retriever
@@ -30,7 +31,7 @@ class DenseRetriever(Retriever):
         self,
         embedder: dict[str, Any] | Embedder | None = None,
         store: dict[str, Any] | VectorStore | None = None,
-        cache_dir: str | None = "cache",
+        cache_dir: str | None = str(CACHE),
     ):
         embedder = embedder or {"type": "sentence-transformers"}
         store = store or {"type": "faiss"}

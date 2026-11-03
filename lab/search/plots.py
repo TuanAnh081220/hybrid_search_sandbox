@@ -1,4 +1,4 @@
-"""Plots from sweep results, written to plots/."""
+"""Plots from tuning results, written to results/plots/."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-PLOTS = Path("plots")
+from lab.common.paths import PLOTS, TUNING  # noqa: E402
 
 
-def fusion_alpha_plots(sweep_csv: Path = Path("sweeps/fusion.csv")) -> list[Path]:
+def fusion_alpha_plots(tuning_csv: Path = TUNING / "fusion.csv") -> list[Path]:
     """nDCG@10 against alpha for convex fusion, one line per normalization,
     with RRF (k = 60) as a dashed line. alpha = 0 is pure BM25, 1 is pure dense."""
-    df = pd.read_csv(sweep_csv)
-    PLOTS.mkdir(exist_ok=True)
+    df = pd.read_csv(tuning_csv)
+    PLOTS.mkdir(parents=True, exist_ok=True)
     paths = []
     for ds, d in df.groupby("dataset"):
         fig, ax = plt.subplots(figsize=(6, 4))

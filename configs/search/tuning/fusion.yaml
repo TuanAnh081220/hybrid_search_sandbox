@@ -1,8 +1,8 @@
-# Block B: fusion sweep over Tuesday's saved rankings (no searching).
+# Block B: try every fusion setting on the saved BM25 and dense results (no searching).
 # Each list value is one grid axis; every combination is one setting.
 name: fusion
 datasets: [scifact, nfcorpus]
-inputs: [bm25, dense]        # rankings/<dataset>/<input>.trec; for convex, alpha weights the 2nd (dense)
+inputs: [bm25, dense]        # results/retrieved/<dataset>/<input>.trec; for convex, alpha weights the 2nd (dense)
 depth: 1000                  # how much of each input list to fuse
 grid:
   - type: rrf

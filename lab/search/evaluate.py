@@ -17,10 +17,10 @@ import pandas as pd
 from ranx import Qrels, Run, evaluate
 
 from lab.common.datasets import load_beir
+from lab.common.paths import SCORES_CSV
 from lab.search import rankings as rk
 
 METRICS = ["ndcg@10", "recall@100", "mrr@10"]
-SCORES_CSV = Path("scores.csv")
 
 
 def score(rankings: rk.Rankings, labels: dict[str, dict[str, int]]) -> dict[str, float]:
@@ -36,6 +36,7 @@ def save_scores(rows: list[dict], path: Path = SCORES_CSV) -> pd.DataFrame:
         old = pd.read_csv(path)
         keep = ~old.set_index(["dataset", "name"]).index.isin(new.set_index(["dataset", "name"]).index)
         new = pd.concat([old[keep], new], ignore_index=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     new = new.sort_values(["dataset", "ndcg@10"], ascending=[True, False])
     new.to_csv(path, index=False)
     return new
@@ -43,14 +44,19 @@ def save_scores(rows: list[dict], path: Path = SCORES_CSV) -> pd.DataFrame:
 
 def rescore(paths: list[Path] | None = None) -> pd.DataFrame:
     """Score saved ranking files without searching again."""
+    explicit = bool(paths)
     paths = paths or sorted(rk.ROOT.glob("*/*.trec"))
     labels: dict[str, dict] = {}
     rows = []
     for p in paths:
         ds = p.parent.name
+        rankings, meta = rk.load(p)
+        # Tuning winners (from `lab fuse`) are scored in results/tuning/, not
+        # the headline table, unless asked for by path.
+        if "fused_from" in meta and not explicit:
+            continue
         if ds not in labels:
             labels[ds] = load_beir(ds).labels
-        rankings, meta = rk.load(p)
         rows.append({"dataset": ds, "name": p.stem, **score(rankings, labels[ds]),
                      "latency_ms": meta.get("latency_ms_mean")})
     return save_scores(rows)

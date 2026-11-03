@@ -2,7 +2,7 @@
 
 For each dataset: build the searcher the config describes, index the corpus,
 search every test query (timed one at a time, as a user would see it), save
-the rankings, score them, and upsert the row into scores.csv.
+the rankings, score them, and upsert the row into results/scores.csv.
 """
 
 from __future__ import annotations
