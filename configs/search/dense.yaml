@@ -1,0 +1,12 @@
+# Block A: single retriever baselines
+name: dense
+datasets: [scifact, nfcorpus]
+top_k: 1000
+retrievers:
+  - type: dense
+    embedder:                       # which model makes the vectors
+      type: sentence-transformers
+      model: BAAI/bge-small-en-v1.5
+    store:                          # where vectors live; swap the vector DB here
+      type: faiss
+      index: flat

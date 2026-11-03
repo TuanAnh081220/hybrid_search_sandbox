@@ -1,0 +1,8 @@
+# Block A: single retriever baselines
+name: bm25
+datasets: [scifact, nfcorpus]
+top_k: 1000
+retrievers:
+  - type: bm25s        # provider; add others in lab/search/registry.py
+    k1: 0.9
+    b: 0.4

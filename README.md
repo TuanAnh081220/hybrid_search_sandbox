@@ -1,92 +1,104 @@
-# Hybrid search sandbox
+# Search, agents and inference lab
 
-Phase 1: BM25 + dense retrieval, fusion, and cross-encoder reranking on BEIR
-SciFact and NFCorpus. CPU-only, no LLM. Every stage sits behind a small
-interface, so phase 2 can plug in an LLM reranker, generation and agents
-without a rewrite.
+A learning sandbox with one module per goal:
+
+1. **Hybrid search** (phase 1, `lab/search`): BM25 + dense retrieval, fusion,
+   and cross-encoder reranking on BEIR SciFact and NFCorpus. CPU-only, no LLM.
+2. **Agents** (phase 2, `lab/agents`): ReAct / IRCoT agents that call search as a tool.
+3. **Inference** (phase 2, `lab/inference`): serving and benchmarking an LLM on vLLM.
 
 ## Quick start
 
 ```bash
 uv sync
-uv run hs-retrieve configs/bm25.yaml     # search + score -> runs/<dataset>/bm25.trec, results.csv
-uv run hs-retrieve configs/dense.yaml
-uv run hs-evaluate                       # re-score every saved run, no searching
+uv run lab --help                                # every command
+uv run lab search configs/search/bm25.yaml       # search + score
+uv run lab search configs/search/dense.yaml
+uv run lab score                                 # re-score saved rankings, no searching
 ```
 
-## Retrieve vs evaluate
+## Search then score
 
-Two separate jobs, joined by the run file:
+Two jobs, joined by a saved file:
 
 ```
-config.yaml ──hs-retrieve──> runs/<dataset>/<name>.trec ──score vs qrels──> results.csv
-                             (ranked doc ids per query)    (hs-retrieve does this
-                                                            right away; hs-evaluate
-                                                            redoes it from disk)
+configs/search/x.yaml ──lab search──> rankings/<dataset>/x.trec ──score vs labels──> scores.csv
+                                      (ranked doc ids per query)
 ```
 
-- **Retrieve** answers "what did the system return?": it runs the pipeline and saves, for every test query, the ranked doc ids and scores.
-- **Evaluate** answers "how good was that?": it compares those lists with the qrels (human labels of which docs are relevant) and computes metrics.
+- **Search** answers "what did the system return?": it saves, for every test query, the ranked doc ids and scores.
+- **Score** answers "how good was that?": it compares those rankings with the labels (human judgments of which docs are relevant).
 
-Keeping them apart means a run is computed once and can be re-scored, fused
-with other runs, or reranked later without searching again.
+`lab search` does both. `lab score` re-scores saved rankings, e.g. after
+adding a metric. Rankings are saved so fusion and reranking can reuse them.
 
 ## How a query flows
 
 ```
-query ─┬─> Retriever (BM25) ──┐
-       └─> Retriever (dense) ─┴─> Fuser (RRF / convex) ─> Reranker (cross-encoder) ─> top 10
+query ─┬─> retriever (BM25) ──┐
+       └─> retriever (dense) ─┴─> fusion (RRF / convex) ─> reranker (cross-encoder) ─> top 10
 ```
 
-Each box is a class picked by `type:` in a YAML config. A single-retriever
-config skips the fuser; no reranker means the first-stage order is kept.
+`Searcher` (lab/search/searcher.py) runs this flow. Each box is a class picked
+by `type:` in the YAML config; one retriever skips fusion, no reranker keeps
+the first-stage order.
 
-## Repo map
+## Configs
 
-```
-hybrid_search/
-  models/          interfaces and data types, one file per domain
-  retrieval/       Retriever implementations (bm25.py, dense.py), embedders/, stores/
-  fusion/          Fuser implementations (Wednesday: RRF, convex)
-  rerank/          Reranker implementations (none.py; Thursday: cross-encoder)
-  evaluation/      scoring (retrieval.py; phase 2 adds qa.py)
-  data/            dataset loaders (beir.py)
-  cli/             entry points, one per job (retrieve.py, evaluate.py; later agent.py, serve.py)
-  pipeline.py      chains retrievers -> fuser -> reranker
-  registry.py      config `type:` -> class
-  run_files.py     read/write TREC run files
-configs/           one YAML per experiment
+One YAML file = one experiment: which components, with which settings.
+
+```yaml
+name: dense                  # names the rankings file and the scores.csv row
+datasets: [scifact, nfcorpus]
+top_k: 1000                  # how many ranked docs to save per query
+retrievers:
+  - type: dense
+    embedder: {type: sentence-transformers, model: BAAI/bge-small-en-v1.5}
+    store: {type: faiss, index: flat}      # swap the vector DB here
 ```
 
-| Path | What it does |
-|---|---|
-| `models/types.py` | `Doc` and `Hit` (doc id + score), the data passed between stages. |
-| `models/retriever.py`, `fuser.py`, `reranker.py` | The three pipeline stage interfaces. |
-| `models/embedder.py`, `vector_store.py` | The two halves of a dense retriever: which model makes vectors, and where they are stored and searched. |
-| `registry.py` | Maps a config `type` to a class (`"faiss"` -> `FaissStore`). Imports lazily. A new option is one line here, or a `"module:Class"` path in the YAML. |
-| `pipeline.py` | `Pipeline` runs retrievers, then the fuser, then the reranker. `build_pipeline(cfg)` builds one from a config. |
-| `data/beir.py` | Downloads a BEIR dataset: corpus, test queries, qrels. |
-| `retrieval/bm25.py` | Lexical search with `bm25s`: stems words, drops stopwords, scores exact term matches. |
-| `retrieval/dense.py` | Embeds docs once (cached in `indexes/`), embeds each query, asks the vector store for the nearest docs. |
-| `retrieval/embedders/sbert.py` | sentence-transformers embedder: bge-small by default, adds bge's query prefix, uses MPS on Apple Silicon. |
-| `retrieval/stores/` | `faiss_store.py` (exact `flat` or approximate `hnsw`) and `numpy_store.py` (brute force reference). |
-| `evaluation/retrieval.py` | nDCG@10, Recall@100, MRR@10 via `ranx`; upserts rows into `results.csv`. |
-| `cli/retrieve.py` (`hs-retrieve`) | Config -> run file -> scores. |
-| `cli/evaluate.py` (`hs-evaluate`) | Re-scores saved run files. |
-| `run_files.py` | TREC run files (`qid Q0 doc rank score tag`) plus a `.json` with timings. |
+## Layout
 
-Adding an option (a new fuser, reranker, vector DB): implement the interface
-from `models/`, put the class next to its siblings, add one line to
-`registry.py`, then pick it by `type:` in a config.
+```
+lab/
+  common/        Doc, Hit, datasets/ (BEIR), the generic Registry
+  search/        phase 1
+    retrievers/    interface.py, bm25.py, dense.py
+      embedders/     interface.py, sbert.py
+      vector_stores/ interface.py, faiss_store.py, numpy_store.py
+    fusion/        interface.py (RRF, convex land Wednesday)
+    rerankers/     interface.py, none.py (cross-encoder lands Thursday)
+    registry.py    config `type:` -> class, for every search component
+    searcher.py    retrievers -> fusion -> reranker
+    experiment.py  config -> rankings -> scores
+    evaluate.py    nDCG@10, Recall@100, MRR@10 -> scores.csv
+    rankings.py    save/load rankings (TREC format)
+  agents/        phase 2
+  inference/     phase 2
+  cli.py         the `lab` command
+configs/search/  one YAML per search experiment (agents/, inference/ later)
+scores.csv       one row per dataset x config, committed
+rankings/, cache/  saved rankings and doc embeddings (gitignored, rebuilt by `lab search`)
+```
 
-## Why run files
+Dependencies point one way: `agents` uses `search` and `inference`; `search`
+never imports either.
 
-Every search result is saved to disk. Fusion and reranking then read cached
-runs instead of searching again, which makes parameter sweeps cheap and keeps
-each experiment reproducible.
+**Adding an option** (a fusion method, reranker, vector DB): implement the
+`interface.py` in its folder, put the class beside its siblings, add one line
+to `lab/search/registry.py`, then pick it by `type:` in a config.
 
 ## Metrics
 
 - **nDCG@10**: are the relevant docs near the top of the first 10? Graded, rank-weighted. The headline number.
 - **Recall@100**: what share of the relevant docs appear anywhere in the top 100? This caps what a reranker over the top 100 can achieve.
 - **MRR@10**: how high is the first relevant doc?
+
+## Glossary (terms you'll meet in papers)
+
+| Here | In IR papers |
+|---|---|
+| rankings | run, run file |
+| labels | qrels |
+| `num_candidates` | first-stage depth |
+| `Searcher` | retrieval pipeline |

@@ -1,0 +1,5 @@
+dataset,name,ndcg@10,recall@100,mrr@10,latency_ms
+nfcorpus,dense,0.343,0.311,0.5269,16.58
+nfcorpus,bm25,0.3179,0.2457,0.5206,0.81
+scifact,dense,0.7127,0.9417,0.6822,20.35
+scifact,bm25,0.6762,0.9127,0.6413,1.09

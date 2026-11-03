@@ -1,0 +1,56 @@
+"""Score rankings against the relevance labels.
+
+Search produces rankings (what the system returned); evaluation compares them
+with the labels (what humans judged relevant) and turns that into numbers:
+
+  nDCG@10     are the relevant docs near the top of the first 10? (headline)
+  Recall@100  what share of relevant docs appear in the top 100? Caps what a
+              reranker over the top 100 can reach.
+  MRR@10      how high is the first relevant doc?
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+from ranx import Qrels, Run, evaluate
+
+from lab.common.datasets import load_beir
+from lab.search import rankings as rk
+
+METRICS = ["ndcg@10", "recall@100", "mrr@10"]
+SCORES_CSV = Path("scores.csv")
+
+
+def score(rankings: rk.Rankings, labels: dict[str, dict[str, int]]) -> dict[str, float]:
+    run = Run({q: {h.doc_id: h.score for h in hits} for q, hits in rankings.items()})
+    result = evaluate(Qrels(labels), run, METRICS, make_comparable=True)
+    return {m: round(float(result[m]), 4) for m in METRICS}
+
+
+def save_scores(rows: list[dict], path: Path = SCORES_CSV) -> pd.DataFrame:
+    """Upsert rows keyed by (dataset, name) so scoring one config keeps the others."""
+    new = pd.DataFrame(rows)
+    if path.exists():
+        old = pd.read_csv(path)
+        keep = ~old.set_index(["dataset", "name"]).index.isin(new.set_index(["dataset", "name"]).index)
+        new = pd.concat([old[keep], new], ignore_index=True)
+    new = new.sort_values(["dataset", "ndcg@10"], ascending=[True, False])
+    new.to_csv(path, index=False)
+    return new
+
+
+def rescore(paths: list[Path] | None = None) -> pd.DataFrame:
+    """Score saved ranking files without searching again."""
+    paths = paths or sorted(rk.ROOT.glob("*/*.trec"))
+    labels: dict[str, dict] = {}
+    rows = []
+    for p in paths:
+        ds = p.parent.name
+        if ds not in labels:
+            labels[ds] = load_beir(ds).labels
+        rankings, meta = rk.load(p)
+        rows.append({"dataset": ds, "name": p.stem, **score(rankings, labels[ds]),
+                     "latency_ms": meta.get("latency_ms_mean")})
+    return save_scores(rows)
