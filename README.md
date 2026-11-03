@@ -70,7 +70,7 @@ lab/
       embedders/     interface.py, sbert.py
       vector_stores/ interface.py, faiss_store.py, numpy_store.py
     fusion/        interface.py, rrf.py, convex.py, normalize.py, offline.py (sweeps)
-    rerankers/     interface.py, none.py (cross-encoder lands Thursday)
+    rerankers/     interface.py, none.py (cross-encoder lands Wednesday)
     registry.py    config `type:` -> class, for every search component
     searcher.py    retrievers -> fusion -> reranker
     experiment.py  config -> rankings -> scores
