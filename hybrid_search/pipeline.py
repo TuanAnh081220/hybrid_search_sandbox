@@ -1,11 +1,12 @@
 """Wires stages together and builds them from a config dict."""
+
 from __future__ import annotations
 
 from typing import Any
 
 from hybrid_search.base import Fuser, Hit, Reranker, Retriever
-from hybrid_search.rerank.base import NoRerank
 from hybrid_search.registry import FUSERS, RERANKERS, RETRIEVERS
+from hybrid_search.rerank.base import NoRerank
 
 
 class Pipeline:
