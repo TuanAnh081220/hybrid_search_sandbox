@@ -1,0 +1,12 @@
+# Block B: fusion sweep over Tuesday's saved rankings (no searching).
+# Each list value is one grid axis; every combination is one setting.
+name: fusion
+datasets: [scifact, nfcorpus]
+inputs: [bm25, dense]        # rankings/<dataset>/<input>.trec; for convex, alpha weights the 2nd (dense)
+depth: 1000                  # how much of each input list to fuse
+grid:
+  - type: rrf
+    k: [1, 10, 30, 60, 100]
+  - type: convex
+    norm: [minmax, zscore]
+    alpha: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
