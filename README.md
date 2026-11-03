@@ -15,6 +15,9 @@ uv run lab --help                                # every command
 uv run lab search configs/search/bm25.yaml       # search + score
 uv run lab search configs/search/dense.yaml
 uv run lab score                                 # re-score saved rankings, no searching
+uv run lab fuse configs/search/sweeps/fusion.yaml  # fusion sweep over saved rankings
+uv run lab plot fusion                           # -> plots/fusion_alpha_<dataset>.png
+uv run pytest                                    # fusion checks, incl. against ranx
 ```
 
 ## Search then score
@@ -66,18 +69,21 @@ lab/
     retrievers/    interface.py, bm25.py, dense.py
       embedders/     interface.py, sbert.py
       vector_stores/ interface.py, faiss_store.py, numpy_store.py
-    fusion/        interface.py (RRF, convex land Wednesday)
+    fusion/        interface.py, rrf.py, convex.py, normalize.py, offline.py (sweeps)
     rerankers/     interface.py, none.py (cross-encoder lands Thursday)
     registry.py    config `type:` -> class, for every search component
     searcher.py    retrievers -> fusion -> reranker
     experiment.py  config -> rankings -> scores
     evaluate.py    nDCG@10, Recall@100, MRR@10 -> scores.csv
     rankings.py    save/load rankings (TREC format)
+    plots.py       plots from sweep results
   agents/        phase 2
   inference/     phase 2
   cli.py         the `lab` command
 configs/search/  one YAML per search experiment (agents/, inference/ later)
+configs/search/sweeps/  grids for `lab fuse`
 scores.csv       one row per dataset x config, committed
+sweeps/, plots/  sweep tables and plots, committed
 rankings/, cache/  saved rankings and doc embeddings (gitignored, rebuilt by `lab search`)
 ```
 
@@ -87,6 +93,28 @@ never imports either.
 **Adding an option** (a fusion method, reranker, vector DB): implement the
 `interface.py` in its folder, put the class beside its siblings, add one line
 to `lab/search/registry.py`, then pick it by `type:` in a config.
+
+## Results so far
+
+| Dataset | Config | nDCG@10 | Recall@100 | MRR@10 | ms/query |
+|---|---|---|---|---|---|
+| SciFact | hybrid_convex (α 0.5, min-max) | **0.736** | 0.965 | 0.701 | 20 |
+| SciFact | hybrid_rrf (k 60) | 0.719 | 0.965 | 0.683 | 19 |
+| SciFact | dense | 0.713 | 0.942 | 0.682 | 20 |
+| SciFact | bm25 | 0.676 | 0.913 | 0.641 | 1 |
+| NFCorpus | hybrid_convex (α 0.5, min-max) | **0.365** | 0.315 | 0.577 | 18 |
+| NFCorpus | hybrid_rrf (k 60) | 0.361 | 0.315 | 0.569 | 16 |
+| NFCorpus | dense | 0.343 | 0.311 | 0.527 | 17 |
+| NFCorpus | bm25 | 0.318 | 0.246 | 0.521 | 1 |
+
+Fusion findings (`sweeps/fusion.csv`, `plots/`):
+
+1. Hybrid beats both single retrievers on both datasets: +2.3 nDCG@10 points over dense on SciFact, +2.2 on NFCorpus. Fusion itself costs under 1 ms; the time is dense query encoding.
+2. Tuned convex beats RRF (k 60) by 1.7 points on SciFact and 0.3 on NFCorpus. The α curve is a hump peaking at 0.5 to 0.7, right of centre because dense is the stronger retriever.
+3. α transfers. SciFact's best (0.5, min-max) scores 0.3646 on NFCorpus against that dataset's own best 0.3660 (α 0.6); NFCorpus's best scores 0.7298 on SciFact. Both still beat RRF, so the reported convex numbers are not just tuned on the test set. Min-max and z-score are within 0.5 points at their best α.
+4. RRF barely cares about k: 0.719 to 0.727 on SciFact, 0.360 to 0.366 on NFCorpus across k = 1 to 100.
+
+![alpha sweep, SciFact](plots/fusion_alpha_scifact.png)
 
 ## Metrics
 
