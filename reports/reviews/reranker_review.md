@@ -18,6 +18,11 @@ I recomputed the results from the saved rankings instead of relying on the repor
 | 95% bootstrap ranges (my own script, 10,000 resamples) | Within 0.1 points of the report |
 | The 1-point goal | Missed: bge gains 0.79 points on SciFact, range -1.1 to +2.6 |
 | Live search against offline rerank, MiniLM at depth 50, on the combined branch | Same top 10 on 25 of 25 SciFact queries |
+| Every number in the report's tables, against `scores.csv` and `rerank_timing.csv` | All match |
+| All 10 fixed-or-broke query examples, positions and nDCG@10 | All match |
+| Flaxseed example: bge's new first result is unlabeled | True |
+| Saved MiniLM scores against plain `transformers` on CPU, 64 random pairs | Largest difference 0.000006 |
+| The two plots | Match `scores.csv` |
 | Tests, including the ones that need saved rankings | All pass on the combined branch |
 
 I also read `reorder`, the score cache and the timing code and found no bugs. Scoring the top N only, as Tuan asked in the thread, is what the code does: `rerank` scores `hits[:depth]`.
@@ -36,9 +41,9 @@ I did not rerun C1 or C2, or redo the live MiniLM run on all 300 queries.
 
 ### Still open
 
-**4. Medium: some evidence in the report can't be regenerated from the repo.** The better/worse counts, the bootstrap ranges, the query examples and the live-run comparison (0.6949, 539 ms against 478 ms) came from scripts or runs that were not kept. The live run has no row in `scores.csv` and no saved ranking in the reranker worktree. The first three reproduce closely, so I trust them, but they should come from a small script in the repo.
+**4. Medium: some evidence in the report can't be regenerated from the repo.** The better/worse counts, the bootstrap ranges, the query examples and the live-run comparison (0.6949, 539 ms against 478 ms) came from scripts or runs that were not kept. The live run has no row in `scores.csv` and no saved ranking in the reranker worktree. The first three reproduce closely, so I trust them, but they should come from a small script in the repo. The report now says this.
 
-**5. Low: bge's depth rests on a very small difference.** Depth 20 was called the best for hybrid convex, but on SciFact it beat depth 50 by only 0.0004 (0.6953 against 0.6949), and it was chosen from MiniLM's scores on the same queries. The report discloses that bge ran at one depth only. The result could differ at depth 50, which takes about 40 more minutes. Since the gain would still need to clear the 1-point goal at about 6 seconds per query or more, I would not run it unless you want the comparison for its own sake.
+**5. Low: bge's depth rests on a very small difference.** Depth 20 was called the best for hybrid convex, but on SciFact it beat depth 50 by only 0.0004 (0.6953 against 0.6949), and it was chosen from MiniLM's scores on the same queries. The report discloses that bge ran at one depth only, and it now also gives the 0.0004 margin. The result could differ at depth 50, which takes about 40 more minutes. Since the gain would still need to clear the 1-point goal at about 6 seconds per query or more, I would not run it unless you want the comparison for its own sake.
 
 **6. Low: the timings are rough.** The report says this already: 50 queries, a busy Mac, and swap nearly full during the bge run. Quote them as "about 200 ms" and "about 2.7 s", not to the millisecond.
 

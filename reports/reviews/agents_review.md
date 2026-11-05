@@ -2,7 +2,7 @@
 
 Reviewed Nov 5, 2026: branch `phase2-agents` (latest `205e671`) plus `reports/06_agents.md`, as merged into `integrate-reranker-agents`.
 
-**Verdict: the code is sound and every score reproduces, so it is fine to merge.** The main finding holds: ReAct beats one search on F1, and the gain comes from bridge questions. Three things in `reports/06_agents.md` should be corrected: the ReAct BM25 time is wrong, one claim was never tested, and the report treats some noise as a result. I left the report text as written so you can decide.
+**Verdict: the code is sound and every score reproduces, so it is fine to merge.** The main finding holds: ReAct beats one search on F1, and the gain comes from bridge questions. I went through `reports/06_agents.md` claim by claim and corrected it: the ReAct BM25 time, an untested claim, noise presented as a result, a bad example and a reproduce command that fails. The code behind the timing problem is not fixed yet.
 
 ## What I checked
 
@@ -20,6 +20,8 @@ I recomputed everything from the committed traces and the HotpotQA data. I made 
 | Sign test on EM: 26 to 18 | p = 0.29, as reported |
 | Oracle: 107 EM misses, 57 right on lenient | As reported |
 | "Searches both sides at once" on comparison questions | Yes: about 90% of them made 2 or more searches within one turn |
+| Report's quoted examples (Rehwoldt, Teamsters, Bartók, Rumi, Spontini) against traces and golds | All correct |
+| About 66k paragraphs if all dev questions are pooled | 66,581 |
 | API key in the repo or traces | None found, and `.env` is not tracked |
 | Tests, on the combined branch | All pass, using a scripted LLM with no network |
 
@@ -27,7 +29,7 @@ The scoring code follows HotpotQA's official rules as I know them, and the tests
 
 ## Issues
 
-### Should be corrected in the report
+### Corrected in the report
 
 **1. Medium: the ReAct BM25 time is wrong (1.6 s per question). It should read about 2.8 s, the same as hybrid.** The table makes BM25 look nearly twice as fast, but that comes from our LLM cache:
 
@@ -35,7 +37,7 @@ The scoring code follows HotpotQA's official rules as I know them, and the tests
 - The hybrid run went first, so all 300 first turns of the BM25 run came from the disk cache at almost no time.
 - Adding one average LLM reply back gives 1.65 + 1.18 = 2.83 s, against 2.80 s for hybrid.
 
-The cause is in the code. `Recorder` measures wall-clock time, while `lab/llm/cache.py` says a cache hit keeps its original time "so timings stay real". The saved reply time is never used, so timing is wrong whenever a run reuses cached replies. To fix it, add up `reply.seconds` in the trace. That also needs a small note in the report's table.
+The cause is in the code. `Recorder` measures wall-clock time, while `lab/llm/cache.py` says a cache hit keeps its original time "so timings stay real". The saved reply time is never used, so timing is wrong whenever a run reuses cached replies. To fix it, add up `reply.seconds` in the trace. The report's table now has the corrected time and a note. The code fix is still open.
 
 **2. Medium: "better search gives better answers with one search" was never tested.** The sentence is in point 5 of the report. SingleRAG only ran with hybrid search, so there is nothing to compare it with. The outline's question "does better search give better answers?" is only answered for ReAct. A SingleRAG run with BM25 and one with dense would test it, for about $0.15 at the prices in `configs/llm/deepseek.yaml`.
 
@@ -52,7 +54,7 @@ The cause is in the code. `Recorder` measures wall-clock time, while `lab/llm/ca
 
 So "on comparison questions ReAct is slightly worse" should say it may be noise. The report's limit of "differences under about 3 points are noise" is also too generous. The range is about ±4 points on all 300 questions and about ±8 on comparison questions alone. "A weaker search tool did not hurt" fits the data, but only for ReAct on this small corpus.
 
-### Worth doing later
+### Other findings
 
 **4. Low: "the α tuned on BEIR does not transfer" is a guess.** No α sweep ran on HotpotQA. Dense does beat hybrid at finding the gold paragraphs: both are in the top 5 for 80.3% of questions against 78.3%, and recall@2 is 0.755 against 0.712. So E2 and E4 used a tool that was not the best one for this data. `lab fuse` could test the α idea with no LLM cost.
 
@@ -62,7 +64,9 @@ So "on comparison questions ReAct is slightly worse" should say it may be noise.
 
 **7. Low: the agent's limit is on turns, not searches.** The model can ask for several searches in one turn, and one question reached 10 searches. The implementation plan says "up to 6 searches", while the report correctly says 6 turns. If a turn contains both a search and `finish`, the answer is taken without reading the search result. I did not measure how often that happens.
 
-**8. Low: tidying.** The 10-question trial `react_hybrid_n10` sits in `scores.csv` beside the real runs, and the `"llm"` step kind is declared but never used.
+**8. Low: two small errors in the report, corrected.** "Betsy Ross flag" was given as lenient over-crediting, but the question asks for a flag, so that answer is right and the gold is the odd one. The reproduce command passed three configs to `lab search`, which takes one, and fails with an error.
+
+**9. Low: tidying.** The 10-question trial `react_hybrid_n10` sits in `scores.csv` beside the real runs, and the `"llm"` step kind is declared but never used.
 
 ### Fixed on the combined branch
 
@@ -75,4 +79,4 @@ The setup is fair: the same questions, model and search settings across runs, wi
 
 ## Recommendation
 
-Merge, then fix issues 1 to 3 in the report and the timing code. That needs no LLM calls unless you also want the SingleRAG runs from issue 2.
+Merge. The remaining work is the timing fix in the code, plus the SingleRAG runs from issue 2 if you want that question answered.

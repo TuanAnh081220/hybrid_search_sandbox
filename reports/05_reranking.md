@@ -23,7 +23,7 @@ We tried two models:
 |---|---|---|
 | Size | 22M parameters | 0.6B parameters, about 2.3 GB |
 | Reranks | BM25, dense, hybrid RRF, hybrid convex | Hybrid convex |
-| Depth | 20, 50, 100 | 20, the best depth for hybrid convex in C1 |
+| Depth | 20, 50, 100 | 20, the best depth for hybrid convex in C1 (by only 0.0004 over depth 50 on SciFact) |
 | Pairs scored | 101,159 | About 12,500 |
 | Run time on the M1 | About 14 min | About 30 min |
 
@@ -120,7 +120,10 @@ do not count as relevant. Labels only mark what human judges chose to rate.
 **The checks passed.** Saved MiniLM scores match plain `transformers` on CPU to
 within 0.00001. A live `lab search` run with MiniLM at depth 50 on SciFact matched
 offline `lab rerank` exactly: nDCG@10 0.6949, and the same top 10 on all 300
-queries. All tests in `tests/test_rerank.py` pass.
+queries. All tests in `tests/test_rerank.py` pass. The live run and the script for
+the better/worse counts and ranges were not kept in the repo; a later review
+recomputed the counts and ranges and got the same counts, and ranges within 0.1
+points.
 
 **Treat the times as rough.**
 
