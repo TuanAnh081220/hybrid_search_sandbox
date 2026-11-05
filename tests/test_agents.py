@@ -9,6 +9,7 @@ from lab.agents.react import ReActAgent
 from lab.agents.tools import SearchTool
 from lab.common.datasets.hotpotqa import HotpotQAData
 from lab.common.types import Doc, Hit
+from lab.llm.cache import CachedLLM
 from lab.llm.fake import ScriptedLLM, call, text
 from lab.llm.interface import LLMReply, ToolCall
 
@@ -152,3 +153,42 @@ def test_runner_records_errors_instead_of_crashing(tmp_path, monkeypatch):
     cfg = {"name": "cb", "dataset": "fixture", "llm": {"type": "scripted"}, "agent": {"type": "closed-book"}}
     row = ex.run_agent_experiment(cfg)
     assert row["error_rate"] == 1.0 and row["em"] == 0.0
+
+
+def test_seconds_count_reply_times_even_from_the_disk_cache(tmp_path):
+    def reply(tool_call=None, content=None, finish="stop"):
+        return LLMReply(text=content, tool_calls=[tool_call] if tool_call else [], seconds=1.0,
+                        prompt_tokens=10, completion_tokens=5, model="scripted", finish_reason=finish)
+
+    script = [reply(ToolCall("a", "search", '{"query": "Inception director"}'), finish="tool_calls"),
+              reply(ToolCall("b", "finish", '{"answer": "London"}'), finish="tool_calls")]
+    fresh = CachedLLM(ScriptedLLM(script), tmp_path)
+    first = ReActAgent(fresh, tool(), data()).answer("q1", Q)
+    assert (fresh.hits, fresh.misses) == (0, 2)
+    assert 2.0 <= first.seconds < 2.5
+
+    # The rerun has no replies left: everything must come from the cache.
+    cached = CachedLLM(ScriptedLLM([]), tmp_path)
+    second = ReActAgent(cached, tool(), data()).answer("q1", Q)
+    assert (cached.hits, cached.misses) == (2, 0)
+    assert 2.0 <= second.seconds < 2.5
+    assert second.wall_seconds < 1.0
+    assert second.finish_reasons == ["tool_calls", "tool_calls"]
+
+
+def test_limit_run_goes_to_trials_not_scores(tmp_path, monkeypatch):
+    import pandas as pd
+
+    import lab.agents.evaluate as ev
+    import lab.agents.experiment as ex
+
+    scores, trials = tmp_path / "scores.csv", tmp_path / "trials.csv"
+    monkeypatch.setattr(ex, "load_data", lambda name: data())
+    monkeypatch.setattr(ex, "TRACES", tmp_path / "traces")
+    monkeypatch.setattr(ex, "AGENT_TRIALS_CSV", trials)
+    monkeypatch.setattr(ex, "save_agent_scores",
+                        lambda row, path=scores: ev.save_agent_scores(row, path))
+    monkeypatch.setattr(ex, "build_llm", lambda cfg: ScriptedLLM([text("Answer: London")]))
+    cfg = {"name": "cb", "dataset": "fixture", "llm": {"type": "scripted"}, "agent": {"type": "closed-book"}}
+    ex.run_agent_experiment(cfg, limit=1)
+    assert pd.read_csv(trials)["name"].tolist() == ["cb_n1"] and not scores.exists()

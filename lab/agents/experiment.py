@@ -25,7 +25,7 @@ from lab.agents.interface import Recorder, Trace
 from lab.agents.registry import AGENTS
 from lab.agents.tools import SearchTool
 from lab.common.datasets import load_data
-from lab.common.paths import TRACES
+from lab.common.paths import AGENT_TRIALS_CSV, TRACES
 from lab.llm import build_llm, load_llm_config
 
 
@@ -60,10 +60,12 @@ def run_agent_experiment(cfg: dict[str, Any], limit: int | None = None, workers:
     prices = llm_cfg.get("price_per_m")
 
     traces = read_traces(path)
+    llm = None
     if not rescore:
         todo = [q for q in qids if q not in traces or traces[q].stop_reason == "error"]
         if todo:
             agent = _build_agent(cfg, llm_cfg, data)
+            llm = agent.llm
             lock = threading.Lock()
             path.parent.mkdir(parents=True, exist_ok=True)
             with ThreadPoolExecutor(max_workers=workers) as pool, path.open("a") as f:
@@ -78,10 +80,16 @@ def run_agent_experiment(cfg: dict[str, Any], limit: int | None = None, workers:
 
     done = [traces[q] for q in qids if q in traces]
     row = summarize(done, data, name, prices)
-    save_agent_scores(row)
+    # A --limit run is a trial: it must not sit among the full runs in scores.csv.
+    if limit:
+        save_agent_scores(row, AGENT_TRIALS_CSV)
+    else:
+        save_agent_scores(row)
     print(f"wrote {path} ({len(done)} questions)")
+    if hasattr(llm, "misses"):
+        print(f"LLM disk cache: {llm.hits} hits, {llm.misses} misses (real API calls)")
     print({k: row[k] for k in ("em", "f1", "gold_recall", "searches_per_q", "seconds_per_q",
-                               "cost_total_usd", "step_limit_rate", "error_rate")})
+                               "wall_seconds_per_q", "cost_total_usd", "step_limit_rate", "error_rate")})
     return row
 
 

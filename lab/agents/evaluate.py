@@ -98,6 +98,7 @@ def summarize(traces: list[Trace], data, name: str, prices: dict | None = None) 
         "prompt_tokens_per_q": mean([t.prompt_tokens for t in traces]),
         "completion_tokens_per_q": mean([t.completion_tokens for t in traces]),
         "seconds_per_q": mean([t.seconds for t in traces]),
+        "wall_seconds_per_q": mean([t.wall_seconds for t in traces]),
         "cost_per_q_usd": round(statistics.mean([cost_usd(t, prices) for t in traces]), 6) if traces else None,
         "cost_total_usd": round(sum(cost_usd(t, prices) for t in traces), 6),
         "step_limit_rate": mean([float(t.stop_reason == "step_limit") for t in traces]),

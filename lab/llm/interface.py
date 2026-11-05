@@ -24,6 +24,7 @@ class LLMReply:
     seconds: float = 0.0
     model: str = ""             # the id the server reports, not the config name
     from_cache: bool = False    # True when our disk cache answered
+    finish_reason: str = ""     # why the reply ended ("stop", "length", "tool_calls"); "" if not saved
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

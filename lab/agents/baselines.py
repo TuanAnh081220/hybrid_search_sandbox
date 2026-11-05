@@ -47,8 +47,8 @@ class SingleRAG(Agent):
 
     def answer(self, qid, question):
         rec = Recorder(qid, question)
-        docs = self.tool(question, self.top_k)
-        rec.search(question, [d.doc_id for d in docs])
+        docs, seconds = self.tool.timed(question, self.top_k)
+        rec.search(question, [d.doc_id for d in docs], seconds=seconds)
         return _ask(self, rec, prompts.read_paragraphs(question, format_docs(docs)))
 
 

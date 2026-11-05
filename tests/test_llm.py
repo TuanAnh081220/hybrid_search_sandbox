@@ -49,7 +49,7 @@ def test_missing_key_names_the_variable(monkeypatch):
 
 def fake_response(content=None, tool_calls=None, **usage):
     msg = SimpleNamespace(content=content, tool_calls=tool_calls)
-    return SimpleNamespace(choices=[SimpleNamespace(message=msg)], model="deepseek-v4.1-flash",
+    return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason="tool_calls")], model="deepseek-v4.1-flash",
                            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=7, **usage))
 
 
@@ -69,7 +69,7 @@ def test_reply_parsing_and_key_never_cached(monkeypatch, tmp_path):
     reply = llm.chat(MSGS, tools=[{"type": "function", "function": {"name": "search"}}])
     assert reply.tool_calls[0].arguments == '{"query": "q"}'
     assert (reply.prompt_tokens, reply.completion_tokens, reply.cached_tokens) == (100, 7, 64)
-    assert reply.model == "deepseek-v4.1-flash"
+    assert reply.model == "deepseek-v4.1-flash" and reply.finish_reason == "tool_calls"
     assert seen["extra_body"] == {"thinking": {"type": "disabled"}}
     files = list(tmp_path.rglob("*.json"))
     assert len(files) == 1

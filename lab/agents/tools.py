@@ -9,6 +9,7 @@ tiny next to an LLM call (seconds), so several agents can share one tool.
 from __future__ import annotations
 
 import threading
+import time
 
 from lab.common.types import Doc
 from lab.search.searcher import Searcher
@@ -48,10 +49,16 @@ class SearchTool:
         self._lock = threading.Lock()
 
     def __call__(self, query: str, top_k: int | None = None) -> list[Doc]:
+        return self.timed(query, top_k)[0]
+
+    def timed(self, query: str, top_k: int | None = None) -> tuple[list[Doc], float]:
+        """The paragraphs and the seconds the search took, not counting the wait for the lock."""
         assert self.searcher is not None, "this tool has no searcher (lookup only)"
         with self._lock:
+            t0 = time.perf_counter()
             hits = self.searcher.search(query, top_k or self.top_k)
-        return [self.by_id[h.doc_id] for h in hits]
+            seconds = time.perf_counter() - t0
+        return [self.by_id[h.doc_id] for h in hits], seconds
 
     def docs(self, ids: list[str]) -> list[Doc]:
         return [self.by_id[i] for i in ids]

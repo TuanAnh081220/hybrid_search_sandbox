@@ -13,7 +13,7 @@ from lab.llm.interface import LLM, LLMReply
 
 @dataclass
 class Step:
-    kind: str                       # "llm" | "search" | "answer" | "error" | "forced_answer"
+    kind: str                       # "search" | "answer" | "error" | "forced_answer"
     text: str = ""                  # what the model wrote, or the error message
     query: str | None = None
     doc_ids: list[str] = field(default_factory=list)
@@ -31,7 +31,9 @@ class Trace:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cached_tokens: int = 0
-    seconds: float = 0.0
+    seconds: float = 0.0            # LLM reply times (original ones, even from the disk cache) + search times
+    wall_seconds: float = 0.0       # clock time of this run: near 0 when replies come from the disk cache
+    finish_reasons: list[str] = field(default_factory=list)  # one per LLM reply; "length" = cut off
     model: str = ""                 # as the API reports it
     date: str = ""
     stop_reason: str = ""           # "answered" | "step_limit" | "error"
@@ -47,7 +49,12 @@ class Trace:
 
 
 class Recorder:
-    """Builds a Trace while an agent works: counts calls, tokens, searches, seconds."""
+    """Builds a Trace while an agent works: counts calls, tokens, searches, seconds.
+
+    Seconds add up the work itself, so a question costs the same whether its
+    replies came from the API or from the disk cache (a hit keeps the original
+    `reply.seconds`). Wall-clock time is kept next to it.
+    """
 
     def __init__(self, qid: str, question: str):
         self.trace = Trace(qid, question, date=date.today().isoformat())
@@ -59,11 +66,14 @@ class Recorder:
         t.prompt_tokens += reply.prompt_tokens
         t.completion_tokens += reply.completion_tokens
         t.cached_tokens += reply.cached_tokens
+        t.seconds += reply.seconds
+        t.finish_reasons.append(reply.finish_reason)
         t.model = reply.model or t.model
         return reply
 
-    def search(self, query: str, doc_ids: list[str], thought: str = "") -> None:
+    def search(self, query: str, doc_ids: list[str], thought: str = "", seconds: float = 0.0) -> None:
         self.trace.n_searches += 1
+        self.trace.seconds += seconds
         self.trace.steps.append(Step("search", thought, query, list(doc_ids)))
         self.saw(doc_ids)
 
@@ -77,7 +87,8 @@ class Recorder:
     def finish(self, prediction: str, stop_reason: str = "answered") -> Trace:
         self.trace.prediction = prediction.strip()
         self.trace.stop_reason = stop_reason
-        self.trace.seconds = round(time.perf_counter() - self._t0, 3)
+        self.trace.seconds = round(self.trace.seconds, 3)
+        self.trace.wall_seconds = round(time.perf_counter() - self._t0, 3)
         return self.trace
 
 

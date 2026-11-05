@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,8 @@ class CachedLLM(LLM):
     def __init__(self, inner: LLM, cache_dir: str | Path = LLM_CACHE):
         self.inner = inner
         self.cache_dir = Path(cache_dir)
+        self.hits = self.misses = 0  # a miss is a real call to the backend
+        self._count_lock = threading.Lock()
 
     def cache_id(self) -> dict[str, Any]:
         return self.inner.cache_id()
@@ -43,7 +46,11 @@ class CachedLLM(LLM):
         if path.exists():
             reply = LLMReply.from_dict(json.loads(path.read_text()))
             reply.from_cache = True
+            with self._count_lock:
+                self.hits += 1
             return reply
+        with self._count_lock:
+            self.misses += 1
         reply = self.inner.chat(messages, tools, tool_choice)
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")

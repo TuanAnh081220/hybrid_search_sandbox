@@ -56,7 +56,8 @@ class OpenAICompatLLM(LLM):
             max_tokens=self.max_tokens, **kwargs,
         )
         seconds = time.perf_counter() - t0
-        msg = resp.choices[0].message
+        choice = resp.choices[0]
+        msg = choice.message
         calls = [ToolCall(c.id, c.function.name, c.function.arguments or "")
                  for c in (msg.tool_calls or [])]
         usage = resp.usage
@@ -66,6 +67,7 @@ class OpenAICompatLLM(LLM):
             completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
             cached_tokens=_cached_tokens(usage),
             seconds=round(seconds, 3), model=resp.model or self.model,
+            finish_reason=choice.finish_reason or "",
         )
 
 

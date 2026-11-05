@@ -61,8 +61,8 @@ class ReActAgent(Agent):
                     return rec.finish(str(args.get("answer", "")))
                 if call.name == "search" and str(args.get("query", "")).strip():
                     query = str(args["query"])
-                    docs = self.tool(query, self.top_k)
-                    rec.search(query, [d.doc_id for d in docs], thought)
+                    docs, seconds = self.tool.timed(query, self.top_k)
+                    rec.search(query, [d.doc_id for d in docs], thought, seconds)
                     content = format_docs(docs)
                 else:
                     content = (f"Error: unknown tool {call.name!r} or empty query. "

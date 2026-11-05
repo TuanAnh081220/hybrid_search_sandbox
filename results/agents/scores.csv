@@ -1,7 +1,6 @@
-dataset,name,n,em,f1,gold_recall,em_bridge,f1_bridge,em_comparison,f1_comparison,searches_per_q,llm_calls_per_q,prompt_tokens_per_q,completion_tokens_per_q,seconds_per_q,cost_per_q_usd,cost_total_usd,step_limit_rate,error_rate,model,lenient
-hotpotqa-mini,oracle,300,0.6433,0.8102,1.0,0.636,0.8147,0.6721,0.7926,0.0,1.0,299.5433,31.08,1.1275,0.000121,0.036379,0.0,0.0,deepseek-flash,0.8333
-hotpotqa-mini,react_bm25,300,0.6067,0.7667,0.9233,0.6025,0.774,0.623,0.7383,1.78,2.4767,2986.15,126.4867,1.6499,0.000586,0.175916,0.0067,0.0,deepseek-flash,0.7867
-hotpotqa-mini,react_hybrid,300,0.6033,0.7589,0.935,0.6025,0.767,0.6066,0.7272,1.7233,2.4167,2839.0833,124.0833,2.7988,0.000587,0.176152,0.0,0.0,deepseek-flash,0.7767
-hotpotqa-mini,single_rag,300,0.5767,0.7167,0.8883,0.5607,0.7039,0.6393,0.767,1.0,1.0,709.4133,32.14,1.2424,0.000251,0.075418,0.0,0.0,deepseek-flash,0.7233
-hotpotqa-mini,react_hybrid_n10,10,0.6,0.6982,0.95,0.6667,0.7273,0.5714,0.6857,1.9,2.1,2689.7,123.3,2.669,0.000695,0.006952,0.0,0.0,deepseek-flash,0.7
-hotpotqa-mini,closed_book,300,0.42,0.5554,0.0,0.3891,0.5298,0.541,0.6556,0.0,1.0,83.3333,39.3633,1.2263,7.2e-05,0.021671,0.0,0.0,deepseek-flash,0.5367
+dataset,name,n,em,f1,gold_recall,em_bridge,f1_bridge,em_comparison,f1_comparison,searches_per_q,llm_calls_per_q,prompt_tokens_per_q,completion_tokens_per_q,seconds_per_q,cost_per_q_usd,cost_total_usd,step_limit_rate,error_rate,model,lenient,wall_seconds_per_q
+hotpotqa-mini,oracle,300,0.6433,0.8102,1.0,0.636,0.8147,0.6721,0.7926,0.0,1.0,299.5433,31.08,1.1255,0.000121,0.036379,0.0,0.0,deepseek-flash,0.8333,0.0011
+hotpotqa-mini,react_bm25,300,0.6067,0.7667,0.9233,0.6025,0.774,0.623,0.7383,1.78,2.4767,2986.15,126.4867,2.8649,0.000586,0.175916,0.0067,0.0,deepseek-flash,0.7867,0.0072
+hotpotqa-mini,react_hybrid,300,0.6033,0.7589,0.935,0.6025,0.767,0.6066,0.7272,1.7233,2.4167,2839.0833,124.0833,2.8717,0.000587,0.176152,0.0,0.0,deepseek-flash,0.7767,0.2211
+hotpotqa-mini,single_rag,300,0.5767,0.7167,0.8883,0.5607,0.7039,0.6393,0.767,1.0,1.0,709.4133,32.14,1.2288,0.000251,0.075418,0.0,0.0,deepseek-flash,0.7233,0.1464
+hotpotqa-mini,closed_book,300,0.42,0.5554,0.0,0.3891,0.5298,0.541,0.6556,0.0,1.0,83.3333,39.3633,1.2246,7.2e-05,0.021671,0.0,0.0,deepseek-flash,0.5367,0.001
