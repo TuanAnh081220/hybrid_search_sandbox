@@ -67,7 +67,7 @@ def rerank_time_plots(scores_csv: Path = SCORES_CSV) -> list[Path]:
             # Each depth takes about the same time on every line, so label it once, at the bottom.
             if first == "bm25":
                 for row in g[g.depth > 0].itertuples():
-                    ax.annotate(f"depth {row.depth}", (row.latency_ms, 0.02), ha="center", fontsize=8,
+                    ax.annotate(f"depth {row.depth}" if row.depth == 20 else str(row.depth), (row.latency_ms, 0.02), ha="center", fontsize=8,
                                 xycoords=ax.get_xaxis_transform(), color="#555555")
             other = d[(d["first"] == first) & d.tag.notna() & (d.tag != "minilm")]
             for tag, o in other.groupby("tag"):
