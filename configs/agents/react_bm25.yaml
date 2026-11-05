@@ -1,0 +1,6 @@
+# Block E, run E5: ReAct with a BM25-only tool: does better search give better answers?.
+name: react_bm25
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_bm25.yaml
+agent: {type: react, max_steps: 6, top_k: 5}

@@ -1,0 +1,5 @@
+# Block E, run E1: no search: what the LLM knows from memory.
+name: closed_book
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+agent: {type: closed-book}

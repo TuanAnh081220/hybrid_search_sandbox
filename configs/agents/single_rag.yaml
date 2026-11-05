@@ -1,0 +1,6 @@
+# Block E, run E2: one hybrid search with the question, top 5 paragraphs in the prompt.
+name: single_rag
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_hybrid.yaml
+agent: {type: single-rag, top_k: 5}

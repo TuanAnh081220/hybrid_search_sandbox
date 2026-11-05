@@ -5,11 +5,12 @@
     uv run lab score                                   # re-score saved results
     uv run lab fuse configs/search/tuning/fusion.yaml  # try every fusion setting on saved results
     uv run lab plot fusion                             # nDCG@10 vs alpha plots
+    uv run lab agent configs/agents/react_hybrid.yaml --limit 10   # phase 2 agents
 
 Outputs go under results/ (see lab/common/paths.py).
 
-Each subcommand only parses arguments and calls into its module, so phase 2
-adds `lab agent` and `lab serve` here without new logic in this file.
+Each subcommand only parses arguments and calls into its module, so phase 3
+adds `lab serve` here without new logic in this file.
 """
 
 from __future__ import annotations
@@ -54,6 +55,13 @@ def _plot(args: argparse.Namespace) -> None:
         print(f"wrote {path}")
 
 
+def _agent(args: argparse.Namespace) -> None:
+    from lab.agents.experiment import run_agent_experiment
+
+    cfg = yaml.safe_load(Path(args.config).read_text())
+    run_agent_experiment(cfg, limit=args.limit, workers=args.workers, rescore=args.rescore)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="lab", description="Hybrid search, agents and inference sandbox.")
     sub = ap.add_subparsers(dest="command", required=True, metavar="<command>")
@@ -76,6 +84,13 @@ def main() -> None:
     p = sub.add_parser("plot", help="draw plots from tuning results into results/plots/")
     p.add_argument("what", choices=["fusion"])
     p.set_defaults(func=_plot)
+
+    p = sub.add_parser("agent", help="answer the config's questions with an agent, save traces, score answers")
+    p.add_argument("config", help="e.g. configs/agents/react_hybrid.yaml")
+    p.add_argument("--limit", type=int, help="only the first N questions (a trial run, saved as <name>_nN)")
+    p.add_argument("--workers", type=int, default=4, help="questions answered in parallel (default 4)")
+    p.add_argument("--rescore", action="store_true", help="re-score saved traces, no LLM calls")
+    p.set_defaults(func=_agent)
 
     args = ap.parse_args()
     args.func(args)
