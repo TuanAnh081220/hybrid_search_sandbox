@@ -165,3 +165,12 @@ def test_live_and_offline_give_the_same_ndcg(depth, tmp_path):
 
     assert {q: ids(h) for q, h in live.items()} == {q: ids(h) for q, h in offline.items()}
     assert score(live, data.labels) == score(offline, data.labels)
+
+
+def test_searcher_index_gives_the_reranker_its_text():
+    # `lab search` and the agents index through Searcher.index. Without this a live
+    # cross-encoder has no document text and fails on its first search.
+    reranker = FakeReranker(depth=2)
+    search = Searcher([SavedRetriever({"q": first_stage(3)})], reranker=reranker)
+    search.index([Doc(f"d{i}", "", f"text {i}") for i in range(3)])
+    assert len(search.search("q", 3)) == 3

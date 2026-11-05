@@ -84,7 +84,7 @@ retrievers:
 
 ```
 lab/
-  common/        Doc, Hit, datasets/ (BEIR), the generic Registry
+  common/        Doc, Hit, datasets/ (BEIR, HotpotQA), the generic Registry
   search/        phase 1
     retrievers/    interface.py, bm25.py, dense.py
       embedders/     interface.py, sbert.py
@@ -98,21 +98,26 @@ lab/
     evaluate.py    nDCG@10, Recall@100, MRR@10 -> scores.csv
     rankings.py    save/load rankings (TREC format)
     plots.py       plots from tuning results and scores
-  agents/        phase 2
-  inference/     phase 3 (plus the API client phase 2 uses)
+  agents/        phase 2: baselines, ReAct, search tool, answer scoring, `lab agent`
+  llm/           phase 2: the LLM client with a disk cache (DeepSeek now, our own server later)
+  inference/     phase 3: serving configs and benchmarks
   cli.py         the `lab` command
-configs/search/  one YAML per search experiment; tuning/ for `lab fuse`
-reports/         plain-language write-ups: data, metrics, baselines, fusion, ...
+configs/search/  one YAML per search experiment; tuning/ for `lab fuse` and `lab rerank`
+configs/agents/  one YAML per agent run (block E)
+configs/llm/     which LLM, its address and prices
+reports/         plain-language write-ups: data, metrics, baselines, fusion, reranking, agents
+                 plans/ for plans, reviews/ for reviews of finished work
 results/
   scores.csv     headline numbers, one row per dataset x experiment
   retrieved/     top docs each experiment returned per query (gitignored, rebuilt)
   tuning/        every setting tried while tuning a knob (e.g. fusion.csv)
   plots/         figures used by the reports
-cache/           doc embeddings and reranker scores (gitignored, rebuilt)
+  agents/        scores.csv (answer scores) and traces/<run>.jsonl (every step of every question)
+cache/           doc embeddings, reranker scores and LLM replies (gitignored, rebuilt)
 ```
 
-Dependencies point one way: `agents` uses `search` and `inference`; `search`
-never imports either.
+Dependencies point one way: `agents` uses `search` and `llm`; `search` never
+imports either.
 
 **Adding an option** (a fusion method, reranker, vector DB): implement the
 `interface.py` in its folder, put the class beside its siblings, add one line
@@ -127,6 +132,9 @@ Start here if you want the story rather than the code:
 3. [Starting point: BM25 and dense](reports/03_baselines.md)
 4. [Combining them: fusion](reports/04_fusion.md)
 5. [Rereading the top results: reranking](reports/05_reranking.md)
+6. [An LLM that searches: ReAct on HotpotQA](reports/06_agents.md)
+
+Reviews of the reranking and agent work: [reranking](reports/reviews/reranker_review.md), [agents](reports/reviews/agents_review.md).
 
 ## Results so far
 
@@ -142,6 +150,8 @@ Start here if you want the story rather than the code:
 | NFCorpus | bm25 | 0.318 | 0.246 | 0.521 | 1 |
 
 Reranking did not clearly beat the hybrid, so hybrid convex alone stays the default. The best result was `bge-reranker-v2-m3` at depth 20 on SciFact: nDCG@10 0.744, within noise of the hybrid, at about 2.7 s per query. Full write-up in `reports/05_reranking.md`.
+
+Agents (300 HotpotQA questions, `deepseek-flash`): ReAct reached F1 0.759 against 0.717 for one search, 0.767 against 0.704 on bridge questions; given the gold paragraphs the LLM reaches 0.810, and from memory alone 0.555. Full write-up in `reports/06_agents.md`.
 
 Fusion findings (`results/tuning/fusion.csv`, `results/plots/`; full write-up in `reports/04_fusion.md`):
 
