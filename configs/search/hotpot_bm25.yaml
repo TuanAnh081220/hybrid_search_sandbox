@@ -1,0 +1,11 @@
+# Block E, run E0: phase 1 search on the HotpotQA mini-corpus (300 questions,
+# ~3k paragraphs), no LLM. Recall@k = share of the 2 gold paragraphs in the top k;
+# recall@5 is what SingleRAG and each ReAct search see. Same components as bm25.yaml.
+name: hotpot_bm25
+datasets: [hotpotqa-mini]
+top_k: 100
+metrics: [recall@2, recall@5, recall@10, ndcg@10]
+retrievers:
+  - type: bm25s        # provider; add others in lab/search/registry.py
+    k1: 0.9
+    b: 0.4

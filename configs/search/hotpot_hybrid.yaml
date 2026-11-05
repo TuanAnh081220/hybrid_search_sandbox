@@ -1,0 +1,15 @@
+# Block E, run E0: phase 1 search on the HotpotQA mini-corpus (300 questions,
+# ~3k paragraphs), no LLM. Recall@k = share of the 2 gold paragraphs in the top k;
+# recall@5 is what SingleRAG and each ReAct search see. Same components as hybrid_convex.yaml.
+name: hotpot_hybrid
+datasets: [hotpotqa-mini]
+top_k: 100
+metrics: [recall@2, recall@5, recall@10, ndcg@10]
+retrievers:                  # order matters for convex: alpha weights the 2nd
+  - type: bm25s
+    k1: 0.9
+    b: 0.4
+  - type: dense
+    embedder: {type: sentence-transformers, model: BAAI/bge-small-en-v1.5}
+    store: {type: faiss, index: flat}
+fusion: {type: convex, alpha: 0.5, norm: minmax}
