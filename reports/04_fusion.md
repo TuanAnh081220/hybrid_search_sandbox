@@ -74,9 +74,9 @@ must match the baselines" check is now a test.
 
 ## Next
 
-The reranker (Wednesday) rereads the top 20 to 100 hybrid results with a
-stronger, slower model. On SciFact, 96.5% of the right papers are already in the top 100,
-so there is room to move them up.
+The reranker rereads the top 20 to 100 results with a slower model. On SciFact,
+96.5% of the right papers are already in the top 100, so there was room to move
+them up. See [what happened](05_reranking.md).
 
 How to reproduce:
 

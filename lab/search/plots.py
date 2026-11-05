@@ -56,21 +56,25 @@ def rerank_time_plots(scores_csv: Path = SCORES_CSV) -> list[Path]:
     PLOTS.mkdir(parents=True, exist_ok=True)
     paths = []
     for ds, d in df.groupby("dataset"):
-        fig, ax = plt.subplots(figsize=(7.5, 4.5))
+        fig, ax = plt.subplots(figsize=(7.5, 5))
         for first, (label, color) in FIRST_STAGES.items():
             g = d[(d["first"] == first) & (d.tag.isna() | (d.tag == "minilm"))].sort_values("depth")
             ax.plot(g.latency_ms, g["ndcg@10"], marker="o", markersize=7, linewidth=2,
                     color=color, label=f"{label} + MiniLM")
-            for row in g.itertuples():
-                text = f"d{row.depth}" if row.depth else "none"
-                ax.annotate(text, (row.latency_ms, row._3), xytext=(0, 7), textcoords="offset points",
-                            ha="center", fontsize=8, color="#555555")
+            base = g[g.depth == 0].iloc[0]
+            ax.annotate(f"{label} alone", (base.latency_ms, base["ndcg@10"]), xytext=(0, 7),
+                        textcoords="offset points", ha="center", fontsize=8, color="#555555")
+            # Each depth takes about the same time on every line, so label it once, at the bottom.
+            if first == "bm25":
+                for row in g[g.depth > 0].itertuples():
+                    ax.annotate(f"depth {row.depth}", (row.latency_ms, 0.02), ha="center", fontsize=8,
+                                xycoords=ax.get_xaxis_transform(), color="#555555")
             other = d[(d["first"] == first) & d.tag.notna() & (d.tag != "minilm")]
             for tag, o in other.groupby("tag"):
                 ax.scatter(o.latency_ms, o["ndcg@10"], marker="D", s=70, color=color,
                            edgecolors="#222222", zorder=3, label=f"{label} + {tag}")
                 for row in o.itertuples():
-                    ax.annotate(f"d{row.depth}", (row.latency_ms, row._3), xytext=(0, 8),
+                    ax.annotate(f"depth {row.depth}", (row.latency_ms, row._3), xytext=(0, 8),
                                 textcoords="offset points", ha="center", fontsize=8, color="#555555")
         ax.set_xscale("log")
         ax.set_xlabel("ms per query, first stage + reranker (log scale)")
@@ -78,7 +82,8 @@ def rerank_time_plots(scores_csv: Path = SCORES_CSV) -> list[Path]:
         ax.set_title(f"Is reranking worth the wait? {ds}")
         ax.grid(alpha=0.25)
         ax.spines[["top", "right"]].set_visible(False)
-        ax.legend(frameon=False, fontsize=8)
+        ax.margins(x=0.08, y=0.12)
+        ax.legend(frameon=False, fontsize=8, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.14))
         fig.tight_layout()
         path = PLOTS / f"rerank_time_{ds}.png"
         fig.savefig(path, dpi=150)

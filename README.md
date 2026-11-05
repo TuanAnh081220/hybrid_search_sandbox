@@ -3,7 +3,7 @@
 A learning sandbox with one module per goal:
 
 1. **Hybrid search** (phase 1, `lab/search`): BM25 + dense retrieval, fusion,
-   and cross-encoder reranking on BEIR SciFact and NFCorpus. CPU-only, no LLM.
+   and cross-encoder reranking on BEIR SciFact and NFCorpus. Runs on CPU or the M1 GPU, no LLM.
 2. **Agents** (phase 2, `lab/agents`): ReAct / IRCoT agents that call search as a tool,
    using an LLM through an API (DeepSeek) at first.
 3. **Inference** (phase 3, `lab/inference`): running the LLM ourselves, local Qwen via
@@ -20,7 +20,9 @@ uv run lab search configs/search/dense.yaml
 uv run lab score                                 # re-score saved rankings, no searching
 uv run lab fuse configs/search/tuning/fusion.yaml  # try every fusion setting on saved results
 uv run lab plot fusion                           # -> results/plots/fusion_alpha_<dataset>.png
-uv run pytest                                    # fusion checks, incl. against ranx
+uv run lab rerank configs/search/tuning/rerank_minilm.yaml  # rerank saved results at each depth
+uv run lab plot rerank                           # -> results/plots/rerank_time_<dataset>.png
+uv run pytest                                    # fusion and reranker checks, incl. against ranx
 ```
 
 ## Search then score
@@ -73,13 +75,14 @@ lab/
       embedders/     interface.py, sbert.py
       vector_stores/ interface.py, faiss_store.py, numpy_store.py
     fusion/        interface.py, rrf.py, convex.py, normalize.py, offline.py (tuning)
-    rerankers/     interface.py, none.py (cross-encoder lands Wednesday)
+    rerankers/     interface.py, none.py, cross_encoder.py
     registry.py    config `type:` -> class, for every search component
     searcher.py    retrievers -> fusion -> reranker
     experiment.py  config -> rankings -> scores
+    rerank_offline.py  score saved results once, build each depth, time each depth
     evaluate.py    nDCG@10, Recall@100, MRR@10 -> scores.csv
     rankings.py    save/load rankings (TREC format)
-    plots.py       plots from tuning results
+    plots.py       plots from tuning results and scores
   agents/        phase 2
   inference/     phase 3 (plus the API client phase 2 uses)
   cli.py         the `lab` command
@@ -90,7 +93,7 @@ results/
   retrieved/     top docs each experiment returned per query (gitignored, rebuilt)
   tuning/        every setting tried while tuning a knob (e.g. fusion.csv)
   plots/         figures used by the reports
-cache/           doc embeddings (gitignored, rebuilt)
+cache/           doc embeddings and reranker scores (gitignored, rebuilt)
 ```
 
 Dependencies point one way: `agents` uses `search` and `inference`; `search`
@@ -108,6 +111,7 @@ Start here if you want the story rather than the code:
 2. [What we measure](reports/02_metrics.md)
 3. [Starting point: BM25 and dense](reports/03_baselines.md)
 4. [Combining them: fusion](reports/04_fusion.md)
+5. [Rereading the top results: reranking](reports/05_reranking.md)
 
 ## Results so far
 
@@ -121,6 +125,8 @@ Start here if you want the story rather than the code:
 | NFCorpus | hybrid_rrf (k 60) | 0.361 | 0.315 | 0.569 | 16 |
 | NFCorpus | dense | 0.343 | 0.311 | 0.527 | 17 |
 | NFCorpus | bm25 | 0.318 | 0.246 | 0.521 | 1 |
+
+Reranking did not clearly beat the hybrid, so hybrid convex alone stays the default. The best result was `bge-reranker-v2-m3` at depth 20 on SciFact: nDCG@10 0.744, within noise of the hybrid, at about 2.7 s per query. Full write-up in `reports/05_reranking.md`.
 
 Fusion findings (`results/tuning/fusion.csv`, `results/plots/`; full write-up in `reports/04_fusion.md`):
 

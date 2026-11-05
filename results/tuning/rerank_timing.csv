@@ -1,8 +1,10 @@
 dataset,tag,model,depth,device,n_queries,ms_mean,ms_p95
+nfcorpus,bge,BAAI/bge-reranker-v2-m3,20,mps,50,2556.96,2660.83
 nfcorpus,minilm,cross-encoder/ms-marco-MiniLM-L-6-v2,20,mps,50,188.09,196.27
 nfcorpus,minilm,cross-encoder/ms-marco-MiniLM-L-6-v2,50,cpu,50,835.15,1029.24
 nfcorpus,minilm,cross-encoder/ms-marco-MiniLM-L-6-v2,50,mps,50,472.14,495.3
 nfcorpus,minilm,cross-encoder/ms-marco-MiniLM-L-6-v2,100,mps,50,863.59,945.47
+scifact,bge,BAAI/bge-reranker-v2-m3,20,mps,50,2712.54,3262.25
 scifact,minilm,cross-encoder/ms-marco-MiniLM-L-6-v2,20,mps,50,181.56,187.54
 scifact,minilm,cross-encoder/ms-marco-MiniLM-L-6-v2,50,cpu,50,820.74,901.82
 scifact,minilm,cross-encoder/ms-marco-MiniLM-L-6-v2,50,mps,50,457.41,459.43
