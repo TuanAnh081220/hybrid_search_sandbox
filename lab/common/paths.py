@@ -5,7 +5,9 @@
                              top docs in order (a "ranking"; papers call it a run file)
   results/tuning/            every setting tried while tuning one knob (e.g. fusion alpha)
   results/plots/             figures used by the reports
-  cache/                     doc embeddings, rebuilt on demand (not a result)
+  results/agents/            phase 2: scores.csv (answer scores, one row per run)
+                             and traces/<run>.jsonl (every step of every question)
+  cache/                     doc embeddings and LLM replies, rebuilt on demand (not a result)
 """
 
 from pathlib import Path
@@ -16,3 +18,8 @@ RETRIEVED = RESULTS / "retrieved"
 TUNING = RESULTS / "tuning"
 PLOTS = RESULTS / "plots"
 CACHE = Path("cache")
+
+AGENT_RESULTS = RESULTS / "agents"
+AGENT_SCORES_CSV = AGENT_RESULTS / "scores.csv"
+TRACES = AGENT_RESULTS / "traces"
+LLM_CACHE = CACHE / "llm"
