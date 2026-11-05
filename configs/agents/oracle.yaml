@@ -1,0 +1,5 @@
+# Block E, run E3: the 2 gold paragraphs in the prompt: the ceiling if search were perfect.
+name: oracle
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+agent: {type: oracle}

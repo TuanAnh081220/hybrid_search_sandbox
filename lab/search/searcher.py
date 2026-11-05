@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from lab.common.types import Hit
+from lab.common.types import Doc, Hit
 from lab.search.fusion.interface import Fuser
 from lab.search.registry import FUSERS, RERANKERS, RETRIEVERS
 from lab.search.rerankers.interface import Reranker
@@ -29,6 +29,11 @@ class Searcher:
         self.reranker = reranker or NoRerank()
         # How many docs each retriever returns before fusion and reranking.
         self.num_candidates = num_candidates
+
+    def index(self, corpus: list[Doc]) -> None:
+        for r in self.retrievers:
+            r.index(corpus)
+        self.reranker.index(corpus)
 
     def search(self, query: str, top_k: int = 10) -> list[Hit]:
         candidates = [r.search(query, self.num_candidates) for r in self.retrievers]

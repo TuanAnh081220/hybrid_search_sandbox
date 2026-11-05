@@ -19,7 +19,7 @@ from typing import Any
 import pandas as pd
 from tqdm import tqdm
 
-from lab.common.datasets import load_beir
+from lab.common.datasets import load_data
 from lab.common.paths import TUNING
 from lab.search import rankings as rk
 from lab.search.evaluate import score
@@ -57,7 +57,7 @@ def run_tuning(cfg: dict[str, Any], datasets: list[str] | None = None) -> pd.Dat
     depth = cfg.get("depth", 1000)
     rows = []
     for ds in datasets or cfg["datasets"]:
-        labels = load_beir(ds).labels
+        labels = load_data(ds).labels
         inputs = load_inputs(ds, cfg["inputs"], depth)
         best: dict[str, tuple[float, str, dict]] = {}
         for s in tqdm(settings, desc=f"fuse/{ds}"):

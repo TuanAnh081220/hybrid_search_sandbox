@@ -13,7 +13,7 @@ from typing import Any
 
 from tqdm import tqdm
 
-from lab.common.datasets import load_beir
+from lab.common.datasets import load_data
 from lab.search import rankings as rk
 from lab.search.evaluate import save_scores, score
 from lab.search.searcher import build_searcher
@@ -26,13 +26,11 @@ def run_experiment(cfg: dict[str, Any], datasets: list[str] | None = None,
 
     rows = []
     for ds in datasets or cfg["datasets"]:
-        data = load_beir(ds)
+        data = load_data(ds)
         searcher = build_searcher(cfg)
 
         t0 = time.perf_counter()
-        for r in searcher.retrievers:
-            r.index(data.corpus)
-        searcher.reranker.index(data.corpus)
+        searcher.index(data.corpus)
         index_s = time.perf_counter() - t0
 
         rankings, lat_ms = {}, []
@@ -52,7 +50,7 @@ def run_experiment(cfg: dict[str, Any], datasets: list[str] | None = None,
         print(f"saved {path} ({len(rankings)} queries, index {index_s:.1f}s, {latency:.1f} ms/query)")
 
         if evaluate:
-            scores = score(rankings, data.labels)
+            scores = score(rankings, data.labels, cfg.get("metrics"))
             rows.append({"dataset": ds, "name": name, **scores, "latency_ms": latency})
             print(f"  {scores}")
 

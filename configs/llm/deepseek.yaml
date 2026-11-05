@@ -1,0 +1,14 @@
+# DeepSeek API, the LLM for phase 2 (decided Nov 4; model updated Nov 5).
+# deepseek-chat is a legacy name (discontinuation announced for 2026-07-24), so
+# we use deepseek-flash (DeepSeek-V4.1-Flash-1017) with thinking off.
+type: openai-compatible
+base_url: https://api.deepseek.com
+model: deepseek-flash
+api_key_env: DEEPSEEK_API_KEY      # the variable's NAME; the key itself never goes in a file in git
+temperature: 0
+max_tokens: 512
+extra_body: {thinking: {type: disabled}}   # thinking is on by default
+# USD per 1M tokens at PEAK hours, checked Nov 5 on
+# https://api-docs.deepseek.com/quick_start/pricing. Off-peak is half, so the
+# cost column is an upper bound. Only used for the cost column.
+price_per_m: {input: 0.30, cached_input: 0.006, output: 1.20}

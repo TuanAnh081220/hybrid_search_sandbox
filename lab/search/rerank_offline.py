@@ -25,7 +25,7 @@ from typing import Any
 import pandas as pd
 from tqdm import tqdm
 
-from lab.common.datasets import load_beir
+from lab.common.datasets import load_data
 from lab.common.paths import CACHE, TUNING
 from lab.search import rankings as rk
 from lab.search.evaluate import save_scores, score
@@ -144,7 +144,7 @@ def run_rerank(cfg: dict[str, Any], datasets: list[str] | None = None) -> list[d
     rows = []
     for ds in datasets or cfg["datasets"]:
         print(f"== {cfg['name']} on {ds} ==")
-        data = load_beir(ds)
+        data = load_data(ds)
         reranker.index(data.corpus)
         loaded = {name: rk.load(rk.path_for(ds, name)) for name in cfg["inputs"]}
 

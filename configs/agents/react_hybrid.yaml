@@ -1,0 +1,6 @@
+# Block E, run E4: ReAct, the LLM searches with the hybrid tool, up to 6 turns.
+name: react_hybrid
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_hybrid.yaml
+agent: {type: react, max_steps: 6, top_k: 5}

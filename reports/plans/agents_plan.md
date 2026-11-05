@@ -1,20 +1,20 @@
 # Plan: the search agent (ReAct on HotpotQA)
 
-**In short:** on Thursday, build an LLM that answers two-step questions ("Which country was the director of film X born in?") by calling our hybrid search as a tool, several times if needed. That is a **ReAct** agent. We compare it with three simple reference points: the LLM answering from memory, the LLM given one search's results, and the LLM given the two right paragraphs (the best case). Data: 300 HotpotQA questions and their paragraphs (about 3k), which our phase 1 code can search unchanged. LLM: **DeepSeek through its API** (`deepseek-chat`), chosen Nov 4 (section 6), behind an OpenAI-style client, so local Qwen or vLLM later is only a different address and model name. The API key stays in an environment variable, never in the repo (section 5). IRCoT, a fixed retrieve-then-think loop, follows after Thursday as the agent to beat. No code yet; questions are at the end.
+**In short:** on Thursday, build an LLM that answers two-step questions ("Which country was the director of film X born in?") by calling our hybrid search as a tool, several times if needed. That is a **ReAct** agent. We compare it with three simple reference points: the LLM answering from memory, the LLM given one search's results, and the LLM given the two right paragraphs (the best case). Data: 300 HotpotQA questions and their paragraphs (about 3k), which our phase 1 code can search unchanged. LLM: **DeepSeek through its API** (`deepseek-flash`, thinking off), chosen Nov 4 (section 6), behind an OpenAI-style client, so local Qwen or vLLM later is only a different address and model name. The API key stays in an environment variable, never in the repo (section 5). IRCoT, a fixed retrieve-then-think loop, follows after Thursday as the agent to beat. No code yet; questions are at the end.
 
 ## 1. Where we are
 
-The project builds three modules, one at a time: **hybrid search** (`lab/search`, done this week), **agents** (`lab/agents`, this plan) and **LLMs** (`lab/inference`: running Qwen locally, then on vLLM, after Thursday). The agent starts on an API LLM so it does not have to wait for the LLMs module; later it switches to our own served model with a config change.
+The project has three phases, one module each, built in order: **phase 1, hybrid search** (`lab/search`, this week); **phase 2, agents** (`lab/agents`, this plan), which uses an LLM through an API; **phase 3, LLM inference** (`lab/inference`), where we run the model ourselves: local Qwen via Ollama, then vLLM serving. Calling an API is not inference work, so phase 2 only needs a thin client; phase 3 later swaps in our own served model with a config change.
 
 
 - `Searcher.search(query, top_k)` already returns ranked hits and was designed to be "the agent's tool". Best setup: hybrid convex (α 0.5), about 20 ms per query.
-- `lab/agents/` and `lab/inference/` are empty placeholders.
+- `lab/agents/` and `lab/inference/` are empty placeholders. The LLM client goes in a new `lab/llm/` (decided Nov 5); `lab/inference/` keeps only phase 3 serving and benchmarks.
 - Wednesday's reranking work adds the **doc-text lookup** (id to text). The agent needs it too: it must *read* the paragraphs, not just get ids.
 - One correction to the outline: `BeIR/hotpotqa` has the questions and which paragraphs are relevant, but **not the answers**, and its corpus is 5.2M paragraphs. For answer scoring we need the original HotpotQA release (section 4).
 
 ## 2. The idea in plain words
 
-Phase 1 answers "which documents are relevant?". Phase 2 answers the question itself, and some questions need two lookups: to answer "where was the director of *Inception* born?" you first find the director, then search for that person. One search with the whole question often finds only the first half.
+Phase 1 answers "which documents are relevant?". The agent answers the question itself, and some questions need two lookups: to answer "where was the director of *Inception* born?" you first find the director, then search for that person. One search with the whole question often finds only the first half.
 
 An **agent** is an LLM in a loop. Each turn it either calls a tool (here: `search("...")`, which returns the top 5 paragraphs) or gives its final answer. It reads what came back and decides the next search itself. The cost: several LLM calls per question instead of one, so it is slower and pricier, and a small LLM can get lost (repeat the same search, never finish). The experiment asks whether the extra searching pays for itself.
 
@@ -26,7 +26,7 @@ An **agent** is an LLM in a loop. Each turn it either calls a tool (here: `searc
 | **Self-Ask**, [Press et al., 2022](https://arxiv.org/abs/2210.03350) | The LLM writes explicit follow-up questions ("Who directed Inception?"), searches each one, then answers the original. | Same as ReAct, simpler prompt | Optional. Close to ReAct with a stricter shape; a cheap extra prompt if time allows |
 | **IRCoT**, [Trivedi et al., ACL 2023](https://arxiv.org/abs/2212.10509) | A fixed loop run by our code: search with the question, let the LLM write one reasoning sentence, search with that sentence, add the new paragraphs, repeat (about 3 to 5 rounds), then answer. | No tool calling at all; works with small models | **After Thursday**, as in the outline. Reported big gains in finding the right paragraphs on HotpotQA. The fair rival to ReAct: same LLM, but the code, not the LLM, drives the searching |
 | **Self-RAG**, [Asai et al., ICLR 2024](https://arxiv.org/abs/2310.11511) | A model *trained* to emit special tokens: "retrieve now?", "is this paragraph relevant?", "is my answer supported?" | Their fine-tuned model weights | **No.** Our scope has no training, and imitating it with prompts is no longer Self-RAG. Worth citing as the "learned" end of the spectrum |
-| **Query rewriting**: HyDE ([Gao et al., 2022](https://arxiv.org/abs/2212.10496)), Rewrite-Retrieve-Read ([Ma et al., 2023](https://arxiv.org/abs/2305.14283)) | Before searching, the LLM rewrites the question (HyDE: writes a fake answer paragraph and searches with that) | One extra LLM call per query | Phase 2, already in the outline as a stage before retrieval. Easy to test on SciFact and NFCorpus too, scored with our existing nDCG |
+| **Query rewriting**: HyDE ([Gao et al., 2022](https://arxiv.org/abs/2212.10496)), Rewrite-Retrieve-Read ([Ma et al., 2023](https://arxiv.org/abs/2305.14283)) | Before searching, the LLM rewrites the question (HyDE: writes a fake answer paragraph and searches with that) | One extra LLM call per query | Later in phase 2, already in the outline as a stage before retrieval. Easy to test on SciFact and NFCorpus too, scored with our existing nDCG |
 | **Question decomposition**: least-to-most prompting ([Zhou et al., 2022](https://arxiv.org/abs/2205.10625)) | Split the question into sub-questions up front, answer them in order | One planning call | Covered in practice by Self-Ask; no separate run |
 | Newer: RL-trained search agents (e.g. Search-R1, 2025) | Train the model with reinforcement learning to search well | Training and a GPU | Out of scope; mention as where the field is going |
 
@@ -46,16 +46,16 @@ What the papers tell us that matters here (from memory, check before quoting):
 
 ## 5. What we will build (Thursday)
 
-1. **LLM client, `lab/inference/`.** One small interface: `chat(messages, tools) -> reply (text or tool calls, tokens used, seconds)`. One backend for now:
+1. **LLM client, `lab/llm/`.** One small interface: `chat(messages, tools) -> reply (text or tool calls, tokens used, seconds)`. One backend for now:
    - `OpenAICompatLLM`: talks to any server with the OpenAI-style API, using the `openai` Python package. DeepSeek's API is one of these (address `https://api.deepseek.com`), and so are Ollama and vLLM, so switching later is a config change, not new code.
-   Every reply is **cached on disk**, keyed by the exact request, and runs use temperature 0. Re-scoring or re-running a crashed job is then free and repeatable, and a rerun costs nothing. Each trace also records the date and the model id the API reports, because DeepSeek can update the model behind the name `deepseek-chat` without notice. Rate-limit and network errors are retried with a growing wait. Picked by `type:` in a config, like search components.
+   Every reply is **cached on disk**, keyed by the exact request, and runs use temperature 0. Re-scoring or re-running a crashed job is then free and repeatable, and a rerun costs nothing. Each trace also records the date and the model id the API reports, because DeepSeek can update the model behind the name `deepseek-flash` without notice. Rate-limit and network errors are retried with a growing wait. Picked by `type:` in a config, like search components.
 
    Example config block (the key itself never appears in it):
    ```yaml
    llm:
      type: openai-compatible
      base_url: https://api.deepseek.com
-     model: deepseek-chat
+     model: deepseek-flash          # thinking off: extra_body thinking.type=disabled
      api_key_env: DEEPSEEK_API_KEY   # name of the environment variable, not the key
      temperature: 0
    ```
@@ -81,17 +81,17 @@ What the papers tell us that matters here (from memory, check before quoting):
 
 ## 6. Open decision: which LLM?
 
-| | DeepSeek API, `deepseek-chat` (chosen) | Ollama + Qwen2.5-7B on your Mac | Claude API (Haiku 5.5, or Sonnet 5.5) | vLLM + Qwen2.5-7B |
+| | DeepSeek API, `deepseek-flash` (chosen; was `deepseek-chat`) | Ollama + Qwen2.5-7B on your Mac | Claude API (Haiku 5.5, or Sonnet 5.5) | vLLM + Qwen2.5-7B |
 |---|---|---|---|---|
 | Setup | Your existing key; `openai` package | Install Ollama, download about 5 GB | API key, `anthropic` package | Needs an NVIDIA GPU with 24 GB; does not run on the M1 |
 | Speed (rough guess) | About 10 to 20 s per ReAct question, several in parallel: 300 questions in about 10 to 30 minutes. Speed can drop at busy times | 30 to 60 s per ReAct question, one at a time: 300 questions take about 3 to 5 hours | A few seconds per question, in parallel: about 10 minutes | Fast, many in parallel |
-| Money | Cheap. At the last prices I know (late 2025, check the current pricing page): roughly $0.3 per million input tokens and $0.4 per million output, less when the start of a prompt repeats. All Thursday runs: a few dollars at most | Free | Haiku 5.5: well under $1 for everything. Sonnet 5.5: roughly $5 to $15 | GPU rental, a few dollars per hour |
+| Money | Cheap. Checked Nov 5 on the pricing page: $0.30 per million input tokens ($0.006 when the start of a prompt repeats) and $1.20 per million output at peak hours, half that off-peak. All Thursday runs: a few dollars at most | Free | Haiku 5.5: well under $1 for everything. Sonnet 5.5: roughly $5 to $15 | GPU rental, a few dollars per hour |
 | Quality as an agent | Strong, supports native tool calls | Weakest: 7B models often break the tool format or loop | Strong, reliable tool use | Same model as Ollama |
 | Knows answers from memory? | A lot (a very large model), so closed-book will score high and the gain from search will look smaller | Less, so the agent's effect is clearer | A lot | Less |
-| Learning value | Open-weights model behind an API, same client code as vLLM | Open model, local, same weights vLLM will serve later | Best "what a good agent can do" reference | The phase 2 inference study (prefix caching, latency) |
+| Learning value | Open-weights model behind an API, same client code as vLLM | Open model, local, same weights vLLM will serve later | Best "what a good agent can do" reference | The phase 3 inference study (prefix caching, latency) |
 | Data leaves your machine | Yes, to DeepSeek's servers (public Wikipedia text, so low concern) | No | Yes | Depends on where the GPU is |
 
-**Decided Nov 4: DeepSeek API (`deepseek-chat`) for now** (this replaces the Nov 3 choice of local Qwen2.5-7B). It is fast enough to go **back to all 300 questions**, costs a few dollars at most, and uses the same OpenAI-style client as Ollama and vLLM. Use `deepseek-chat`, not `deepseek-reasoner`: the reasoning model writes long hidden reasoning on every step, so it is slower and costlier, and plain chat is the usual ReAct setting. Because a large model already knows much of Wikipedia, the closed-book row (E1) matters more: it shows how much of each score comes from memory rather than search. Local Qwen stays possible later with the same code.
+**Decided Nov 4: DeepSeek API for now; model updated Nov 5 to `deepseek-flash` with thinking off, because `deepseek-chat` is a legacy name scheduled for discontinuation on 2026-07-24** (this replaces the Nov 3 choice of local Qwen2.5-7B). It is fast enough to go **back to all 300 questions**, costs a few dollars at most, and uses the same OpenAI-style client as Ollama and vLLM. Keep thinking off: the reasoning model writes long hidden reasoning on every step, so it is slower and costlier, and plain chat is the usual ReAct setting. Because a large model already knows much of Wikipedia, the closed-book row (E1) matters more: it shows how much of each score comes from memory rather than search. Local Qwen stays possible later with the same code.
 
 ## 7. Experiments (Block E)
 
@@ -116,7 +116,7 @@ Each row reports EM, F1, gold paragraph recall, searches per question, tokens an
 
 ## 8. Open questions for you
 
-1. ~~Which LLM?~~ Decided Nov 4: DeepSeek API (`deepseek-chat`), replacing the Nov 3 choice of local Qwen2.5-7B.
+1. ~~Which LLM?~~ Decided Nov 4: DeepSeek API (`deepseek-flash` since Nov 5), replacing the Nov 3 choice of local Qwen2.5-7B.
 2. ~~Keep a local Qwen2.5-7B comparison for later?~~ Decided Nov 4: yes, as its own step in the LLMs module after Thursday (rerun E2 and E4 on 100 questions with Qwen via Ollama), before vLLM. See the outline's "After Thursday, by module".
-3. **Mini-corpus size:** 300 questions over their own ~3k paragraphs, or pool all ~66k dev paragraphs to make search harder? I suggest starting small and switching only if E0 shows search is too easy.
-4. **IRCoT order after Thursday:** IRCoT next, then vLLM serving? Or vLLM first so IRCoT runs on the served Qwen?
+3. ~~Mini-corpus size?~~ Decided Nov 5: start with the 300 questions' own ~3k paragraphs; switch to the ~66k pooled dev paragraphs only if E0 shows search is too easy. Trace files are committed (doc ids only, a few MB per run).
+4. ~~IRCoT order after Thursday?~~ Settled by the phase order: IRCoT is phase 2 on DeepSeek; vLLM is phase 3.

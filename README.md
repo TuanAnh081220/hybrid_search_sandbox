@@ -7,8 +7,8 @@ A learning sandbox with one module per goal:
 2. **Agents** (phase 2, `lab/agents`): ReAct / IRCoT agents that call search as a tool,
    using an LLM through an API (DeepSeek) at first.
 3. **Inference** (phase 3, `lab/inference`): running the LLM ourselves, local Qwen via
-   Ollama then vLLM serving, with latency benchmarks. Also holds the thin API
-   client phase 2 uses.
+   Ollama then vLLM serving, with latency benchmarks. The LLM client itself lives in
+   `lab/llm` and does not change: our own server is a new `base_url` in `configs/llm/`.
 
 ## Quick start
 
@@ -24,6 +24,21 @@ uv run lab rerank configs/search/tuning/rerank_minilm.yaml  # rerank saved resul
 uv run lab plot rerank                           # -> results/plots/rerank_time_<dataset>.png
 uv run pytest                                    # fusion and reranker checks, incl. against ranx
 ```
+
+## Phase 2: agents on HotpotQA
+
+Needs `DEEPSEEK_API_KEY` in the environment (shell profile, or `.env`, which git ignores).
+
+```bash
+uv run lab search configs/search/hotpot_hybrid.yaml           # E0: does one search find both gold paragraphs? (no LLM)
+uv run --env-file .env lab agent configs/agents/closed_book.yaml --limit 10   # trial: 10 questions
+uv run --env-file .env lab agent configs/agents/react_hybrid.yaml --workers 6  # E4, all 300
+uv run lab agent configs/agents/react_hybrid.yaml --rescore    # traces -> scores, no LLM calls
+```
+
+Answer scores go to `results/agents/scores.csv`, every step of every question to
+`results/agents/traces/<run>.jsonl`. LLM replies are cached in `cache/llm/`, so a
+rerun is free. Plan: `reports/plans/agents_implementation_plan.md`.
 
 ## Search then score
 

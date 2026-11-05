@@ -1,3 +1,11 @@
-"""Phase 2: agents (ReAct, IRCoT) that answer questions by calling
-lab.search as a tool and lab.inference for the LLM. Scored on answers
-(exact match, F1 on HotpotQA)."""
+"""Phase 2: agents that answer questions by calling lab.search as a tool and
+lab.llm for the LLM. Scored on answers (exact match, F1 on HotpotQA).
+
+    interface.py   Agent, Trace, Step
+    tools.py       SearchTool: Searcher + id-to-text lookup, the agent's search
+    prompts.py     every prompt string
+    baselines.py   ClosedBook, SingleRAG, Oracle (one LLM call each)
+    react.py       ReActAgent (the LLM decides what to search, in a loop)
+    evaluate.py    exact match, F1, gold-paragraph recall, the scores row
+    experiment.py  config -> traces -> scores (`lab agent`)
+"""
