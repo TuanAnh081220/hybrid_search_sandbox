@@ -1,0 +1,11 @@
+# Run C2: rerank the best first stage with a much larger model, at C1's best depth.
+# Add depths here to extend later: pairs already scored stay in cache/.
+name: rerank_bge
+tag: bge
+datasets: [scifact, nfcorpus]
+inputs: [hybrid_convex]
+depths: [20]                 # best for hybrid convex in C1, on both datasets
+reranker: {type: cross_encoder, model: BAAI/bge-reranker-v2-m3, batch_size: 16}
+timing:
+  input: hybrid_convex
+  queries: 50
