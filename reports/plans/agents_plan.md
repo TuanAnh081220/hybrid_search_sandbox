@@ -1,8 +1,11 @@
 # Plan: the search agent (ReAct on HotpotQA)
 
-**In short:** on Thursday, build an LLM that answers two-step questions ("Which country was the director of film X born in?") by calling our hybrid search as a tool, several times if needed. That is a **ReAct** agent. We compare it with three simple reference points: the LLM answering from memory, the LLM given one search's results, and the LLM given the two right paragraphs (the best case). Data: 300 HotpotQA questions with their paragraphs, about 3k, which our phase 1 code can search unchanged. LLM: I suggest **Claude Haiku 5.5** for the full runs (fast, well under $1 for everything) plus **Qwen2.5-7B on your Mac via Ollama** on 100 questions, behind one shared client so either is a config line. That choice is yours (section 6). IRCoT, a fixed retrieve-then-think loop, follows after Thursday as the agent to beat. No code yet; questions are at the end.
+**In short:** on Thursday, build an LLM that answers two-step questions ("Which country was the director of film X born in?") by calling our hybrid search as a tool, several times if needed. That is a **ReAct** agent. We compare it with three simple reference points: the LLM answering from memory, the LLM given one search's results, and the LLM given the two right paragraphs (the best case). Data: 300 HotpotQA questions and their paragraphs (about 3k), which our phase 1 code can search unchanged. LLM: **DeepSeek through its API** (`deepseek-chat`), chosen Nov 4 (section 6), behind an OpenAI-style client, so local Qwen or vLLM later is only a different address and model name. The API key stays in an environment variable, never in the repo (section 5). IRCoT, a fixed retrieve-then-think loop, follows after Thursday as the agent to beat. No code yet; questions are at the end.
 
 ## 1. Where we are
+
+The project builds three modules, one at a time: **hybrid search** (`lab/search`, done this week), **agents** (`lab/agents`, this plan) and **LLMs** (`lab/inference`: running Qwen locally, then on vLLM, after Thursday). The agent starts on an API LLM so it does not have to wait for the LLMs module; later it switches to our own served model with a config change.
+
 
 - `Searcher.search(query, top_k)` already returns ranked hits and was designed to be "the agent's tool". Best setup: hybrid convex (α 0.5), about 20 ms per query.
 - `lab/agents/` and `lab/inference/` are empty placeholders.
@@ -43,10 +46,19 @@ What the papers tell us that matters here (from memory, check before quoting):
 
 ## 5. What we will build (Thursday)
 
-1. **LLM client, `lab/inference/`.** One small interface: `chat(messages, tools) -> reply (text or tool calls, tokens used, seconds)`. Two backends:
-   - `OpenAICompatLLM`: talks to any server with the OpenAI-style API. That covers Ollama now **and vLLM later with no code change**, only a different address.
-   - `ClaudeLLM`: the Anthropic SDK.
-   Every reply is **cached on disk**, keyed by the exact request. Re-scoring or re-running is then free and repeatable. This matters because the Claude API no longer accepts a fixed `temperature`, so the cache is how we make runs reproducible. Picked by `type:` in a config, like search components.
+1. **LLM client, `lab/inference/`.** One small interface: `chat(messages, tools) -> reply (text or tool calls, tokens used, seconds)`. One backend for now:
+   - `OpenAICompatLLM`: talks to any server with the OpenAI-style API, using the `openai` Python package. DeepSeek's API is one of these (address `https://api.deepseek.com`), and so are Ollama and vLLM, so switching later is a config change, not new code.
+   Every reply is **cached on disk**, keyed by the exact request, and runs use temperature 0. Re-scoring or re-running a crashed job is then free and repeatable, and a rerun costs nothing. Each trace also records the date and the model id the API reports, because DeepSeek can update the model behind the name `deepseek-chat` without notice. Rate-limit and network errors are retried with a growing wait. Picked by `type:` in a config, like search components.
+
+   Example config block (the key itself never appears in it):
+   ```yaml
+   llm:
+     type: openai-compatible
+     base_url: https://api.deepseek.com
+     model: deepseek-chat
+     api_key_env: DEEPSEEK_API_KEY   # name of the environment variable, not the key
+     temperature: 0
+   ```
 2. **Agents, `lab/agents/`.** `Agent.answer(question) -> trace` (final answer, every step, every paragraph seen, tokens, seconds).
    - `ClosedBook`: no search.
    - `SingleRAG`: one search with the question, top 5 paragraphs into the prompt, answer.
@@ -58,34 +70,41 @@ What the papers tell us that matters here (from memory, check before quoting):
    - Searches per question, tokens per question, seconds per question.
    Headline rows go to `results/agents/scores.csv`, full traces to `results/agents/traces/<run>.jsonl`, so we can read examples of success and failure.
 4. **Config and command:** `configs/agents/react.yaml` names the dataset sample, the search config (reuses `configs/search/hybrid_convex.yaml`), the LLM and the agent settings. `uv run lab agent configs/agents/react.yaml`.
-5. **Tests:** EM/F1 on HotpotQA's own examples; the ReAct loop with a fake LLM that replies from a script (finishes, hits the step limit, handles a malformed tool call); `Oracle` sees exactly the gold paragraphs.
+5. **Keeping the key safe.** The code reads the key from the environment variable named in the config and stops with a clear message if it is missing. Two ways to set it, both outside git:
+   - In your shell profile: `export DEEPSEEK_API_KEY=...` in `~/.zshrc`.
+   - Or a `.env` file in the repo root holding `DEEPSEEK_API_KEY=...`, run with `uv run --env-file .env lab agent ...`. First add `.env` to `.gitignore` (it is not there today), so the file can never be committed.
 
-**If Thursday runs short,** cut in this order: Qwen runs, then the `Oracle` row, then the BM25-tool run (E5). ReAct, SingleRAG and closed-book stay.
+   The key never goes into configs, results, traces, logs or chat messages. If it ever leaks, delete it on DeepSeek's site and make a new one. A spending limit (top up a small balance, for example $5) caps the damage of a bug that loops.
+6. **Tests:** EM/F1 on HotpotQA's own examples; the ReAct loop with a fake LLM that replies from a script (finishes, hits the step limit, handles a malformed tool call); `Oracle` sees exactly the gold paragraphs.
+
+**Running it:** try 10 questions first to check the speed, the cost and that tool calls parse. Then send a few questions at a time in parallel (about 4 to 8), so each 300-question run takes roughly 10 to 30 minutes. **If Thursday runs short,** cut in this order: the BM25-tool run (E5), then the `Oracle` row. ReAct, SingleRAG and closed-book stay.
 
 ## 6. Open decision: which LLM?
 
-| | Ollama + Qwen2.5-7B on your Mac | Claude API (Haiku 5.5, or Sonnet 5.5) | vLLM + Qwen2.5-7B |
-|---|---|---|---|
-| Setup | Install Ollama, download about 5 GB | API key, `pip install anthropic` | Needs an NVIDIA GPU with 24 GB; does not run on the M1 |
-| Speed (rough guess) | 30 to 60 s per ReAct question on an M1, one at a time: 300 questions take about 3 to 5 hours | A few seconds per question, many in parallel: 300 questions in about 10 minutes | Fast, many in parallel |
-| Money | Free | Haiku 5.5: about $0.10 / $0.50 per million input / output tokens, so all Thursday runs cost well under $1. Sonnet 5.5 ($2 / $10): roughly $5 to $15 | GPU rental, a few dollars per hour |
-| Quality as an agent | Weakest: 7B models often break the tool format or loop. Also an interesting result | Strong, reliable tool use | Same model as Ollama |
-| Knows answers from memory? | Less, so search matters more and the agent's effect is clearer | More, so the closed-book score will be high and the gain from search smaller | Less |
-| Learning value | Open model, local, same weights vLLM will serve later | Best "what a good agent can do" reference | The phase 2 inference study (prefix caching, latency) |
-| Data leaves your machine | No | Yes (public Wikipedia text, so low concern) | Depends on where the GPU is |
+| | DeepSeek API, `deepseek-chat` (chosen) | Ollama + Qwen2.5-7B on your Mac | Claude API (Haiku 5.5, or Sonnet 5.5) | vLLM + Qwen2.5-7B |
+|---|---|---|---|---|
+| Setup | Your existing key; `openai` package | Install Ollama, download about 5 GB | API key, `anthropic` package | Needs an NVIDIA GPU with 24 GB; does not run on the M1 |
+| Speed (rough guess) | About 10 to 20 s per ReAct question, several in parallel: 300 questions in about 10 to 30 minutes. Speed can drop at busy times | 30 to 60 s per ReAct question, one at a time: 300 questions take about 3 to 5 hours | A few seconds per question, in parallel: about 10 minutes | Fast, many in parallel |
+| Money | Cheap. At the last prices I know (late 2025, check the current pricing page): roughly $0.3 per million input tokens and $0.4 per million output, less when the start of a prompt repeats. All Thursday runs: a few dollars at most | Free | Haiku 5.5: well under $1 for everything. Sonnet 5.5: roughly $5 to $15 | GPU rental, a few dollars per hour |
+| Quality as an agent | Strong, supports native tool calls | Weakest: 7B models often break the tool format or loop | Strong, reliable tool use | Same model as Ollama |
+| Knows answers from memory? | A lot (a very large model), so closed-book will score high and the gain from search will look smaller | Less, so the agent's effect is clearer | A lot | Less |
+| Learning value | Open-weights model behind an API, same client code as vLLM | Open model, local, same weights vLLM will serve later | Best "what a good agent can do" reference | The phase 2 inference study (prefix caching, latency) |
+| Data leaves your machine | Yes, to DeepSeek's servers (public Wikipedia text, so low concern) | No | Yes | Depends on where the GPU is |
 
-**Recommendation:** write the client once with both backends. Use **Claude Haiku 5.5 for the full 300-question runs** on Thursday, because it is the only option that fits the day. Run **Qwen2.5-7B via Ollama on a 100-question subset**: it shows how much the LLM matters, and it is the model vLLM will serve later. Keep **vLLM for after Thursday**, as the outline already says. Prices are the current list prices; the token counts behind the estimates are guesses until the first 20 questions run.
+**Decided Nov 4: DeepSeek API (`deepseek-chat`) for now** (this replaces the Nov 3 choice of local Qwen2.5-7B). It is fast enough to go **back to all 300 questions**, costs a few dollars at most, and uses the same OpenAI-style client as Ollama and vLLM. Use `deepseek-chat`, not `deepseek-reasoner`: the reasoning model writes long hidden reasoning on every step, so it is slower and costlier, and plain chat is the usual ReAct setting. Because a large model already knows much of Wikipedia, the closed-book row (E1) matters more: it shows how much of each score comes from memory rather than search. Local Qwen stays possible later with the same code.
 
 ## 7. Experiments (Block E)
 
 | Run | What | LLM | Questions |
 |---|---|---|---|
 | E0 | Retrieval only: `lab search` on the mini-corpus (BM25, dense, hybrid), Recall@5 / @10 of gold paragraphs | none | 300 |
-| E1 | Closed-book | Haiku (+ Qwen) | 300 (100) |
-| E2 | SingleRAG, hybrid, top 5 | Haiku (+ Qwen) | 300 (100) |
-| E3 | Oracle, gold paragraphs | Haiku | 300 |
-| E4 | ReAct, hybrid tool, top 5, max 6 steps | Haiku (+ Qwen) | 300 (100) |
-| E5 | ReAct with a BM25-only tool | Haiku | 300 |
+| E1 | Closed-book | DeepSeek | 300 |
+| E2 | SingleRAG, hybrid, top 5 | DeepSeek | 300 |
+| E3 | Oracle, gold paragraphs | DeepSeek | 300 |
+| E4 | ReAct, hybrid tool, top 5, max 6 steps | DeepSeek | 300 |
+| E5 | ReAct with a BM25-only tool | DeepSeek | 300 |
+
+Rough time (guesses until the 10-question trial): E1 to E3 a few minutes each, E4 and E5 about 10 to 30 minutes each. Rough cost: a few dollars for all five.
 
 E5 links the two phases: does better search give better answers, or does an agent make up for weaker search by searching more?
 
@@ -97,8 +116,7 @@ Each row reports EM, F1, gold paragraph recall, searches per question, tokens an
 
 ## 8. Open questions for you
 
-1. **Which LLM?** My suggestion: Claude Haiku 5.5 for everything, Qwen2.5-7B (Ollama) on 100 questions. Alternatives: Qwen only (free, but about 3 to 5 hours and may not finish Thursday), or Sonnet 5.5 instead of Haiku (stronger, about $5 to $15).
-2. **How much RAM does your Mac have?** Qwen2.5-7B needs about 5 GB of free memory; with 8 GB total, I would use Qwen2.5-3B instead.
+1. ~~Which LLM?~~ Decided Nov 4: DeepSeek API (`deepseek-chat`), replacing the Nov 3 choice of local Qwen2.5-7B.
+2. ~~Keep a local Qwen2.5-7B comparison for later?~~ Decided Nov 4: yes, as its own step in the LLMs module after Thursday (rerun E2 and E4 on 100 questions with Qwen via Ollama), before vLLM. See the outline's "After Thursday, by module".
 3. **Mini-corpus size:** 300 questions over their own ~3k paragraphs, or pool all ~66k dev paragraphs to make search harder? I suggest starting small and switching only if E0 shows search is too easy.
-4. **Do you have an Anthropic API key**, and is sending HotpotQA's public text to the API fine with you?
-5. **IRCoT order after Thursday:** IRCoT next, then vLLM serving? Or vLLM first so IRCoT runs on the served Qwen?
+4. **IRCoT order after Thursday:** IRCoT next, then vLLM serving? Or vLLM first so IRCoT runs on the served Qwen?

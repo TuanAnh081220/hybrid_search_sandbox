@@ -4,8 +4,11 @@ A learning sandbox with one module per goal:
 
 1. **Hybrid search** (phase 1, `lab/search`): BM25 + dense retrieval, fusion,
    and cross-encoder reranking on BEIR SciFact and NFCorpus. CPU-only, no LLM.
-2. **Agents** (phase 2, `lab/agents`): ReAct / IRCoT agents that call search as a tool.
-3. **Inference** (phase 2, `lab/inference`): serving and benchmarking an LLM on vLLM.
+2. **Agents** (phase 2, `lab/agents`): ReAct / IRCoT agents that call search as a tool,
+   using an LLM through an API (DeepSeek) at first.
+3. **Inference** (phase 3, `lab/inference`): running the LLM ourselves, local Qwen via
+   Ollama then vLLM serving, with latency benchmarks. Also holds the thin API
+   client phase 2 uses.
 
 ## Quick start
 
@@ -78,7 +81,7 @@ lab/
     rankings.py    save/load rankings (TREC format)
     plots.py       plots from tuning results
   agents/        phase 2
-  inference/     phase 2
+  inference/     phase 3 (plus the API client phase 2 uses)
   cli.py         the `lab` command
 configs/search/  one YAML per search experiment; tuning/ for `lab fuse`
 reports/         plain-language write-ups: data, metrics, baselines, fusion, ...

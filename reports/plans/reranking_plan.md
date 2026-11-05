@@ -1,6 +1,6 @@
 # Plan: reranking (cross-encoder and alternatives)
 
-**In short:** add a second stage that rereads the top results of the hybrid search with a slower, smarter model and reorders them. Start with two ready-made cross-encoders (MiniLM, fast; bge-reranker-base, stronger), score the top 100 once per query, and measure depth 20 / 50 / 100 from that. Biggest risk: a reranker trained on web search can make our already good hybrid *worse* on science and medical text, so we also test a cheap safety net that mixes the reranker's score with the hybrid score. No code yet; questions for you are at the end.
+**In short:** add a second stage that rereads the top results of the hybrid search with a slower, smarter model and reorders them. Start with two ready-made cross-encoders (MiniLM, fast; bge-reranker-base, stronger), score the top 100 once per query, and measure depth 20 / 50 / 100 from that. Biggest risk: a reranker trained on web search can make our already good hybrid *worse* on science and medical text on science and medical text; we will measure that honestly. No code yet; questions for you are at the end.
 
 ## 1. Where we are
 
@@ -36,7 +36,7 @@ What the papers tell us that matters here:
 2. **Training data matters more than size.** MiniLM was trained only on web search questions (MS MARCO). Scientific claims and medical jargon are a different world. Newer rerankers (BGE) trained on more varied data usually transfer better.
 3. **Mixing scores is a known safety net.** Instead of trusting the reranker alone, final score = w · reranker + (1 − w) · first stage (both rescaled to 0 to 1). It is the same convex trick as our fusion, and it often recovers cases where the reranker is overconfident.
 
-**Recommendation:** keep the outline's choice (MiniLM + bge-reranker-base) and add the score-mixing sweep, because it costs nothing extra once scores are saved. Treat monoT5 as an optional third model if time allows. Leave ColBERT out, and leave LLM reranking for phase 2 as planned.
+**Recommendation:** keep the outline's choice (MiniLM + bge-reranker-base) and report the reranker alone. Score mixing (point 3) can come later; the saved pair scores make it a quick add. Leave ColBERT out, and leave LLM reranking for phase 2 as planned.
 
 ## 4. What we will build (Wednesday)
 
@@ -45,28 +45,35 @@ What the papers tell us that matters here:
 3. **What comes out:** the top N, reordered, followed by the rest in their original order. This keeps Recall@100 meaningful and makes "depth 20" a fair comparison with "depth 100".
 4. **Score once, slice three times.** A cross-encoder scores each pair on its own, so scores for the top 100 already contain the scores for the top 20 and top 50. A new `lab rerank` command (like `lab fuse`) reads saved rankings, scores the top 100 once, saves the pair scores, and builds depth 20 / 50 / 100 results from them. This cuts compute by about half.
 5. **Timing done honestly.** Because of the trick above, time is measured separately: run each depth live on a sample of about 50 queries per dataset and report ms per query, mean and 95th percentile, the same way `experiment.py` times search today.
-6. **Tests:** depth 0 equals the first-stage ranking exactly; the output always has the same documents as the input; depth N only changes the first N positions.
+6. **Easy to extend:** the model is just a name in the YAML config, so any Hugging Face cross-encoder (bge-reranker-v2-m3, mxbai, jina) is a config edit. monoT5, an API reranker (Cohere) or an LLM reranker later becomes one new class beside `cross_encoder.py`, behind the same `Reranker` interface, plus one registry line.
+7. **Tests:** depth 0 equals the first-stage ranking exactly; the output always has the same documents as the input; depth N only changes the first N positions.
 
 ## 5. Experiments (Block C)
 
 | Run | Models | First stages | Depths | Datasets |
 |---|---|---|---|---|
-| C1 main sweep | MiniLM-L6 | BM25, dense, hybrid convex | 20, 50, 100 | SciFact, NFCorpus |
+| C1 main sweep | MiniLM-L6 | BM25, dense, hybrid RRF, hybrid convex | 20, 50, 100 | SciFact, NFCorpus |
 | C2 stronger model | bge-reranker-base | hybrid convex (others if time) | best depth from C1 | both |
-| C3 score mixing | both models | hybrid convex | best depth | both; w from 0 to 1 in steps of 0.1 |
-| C4 optional | monoT5-base or bge-reranker-v2-m3 | hybrid convex | best depth | both |
 
-Each row reports nDCG@10, Recall@100, MRR@10 and ms per query, into `results/scores.csv`. Mixing settings go to `results/tuning/rerank.csv`.
+Each row reports nDCG@10, Recall@100, MRR@10 and ms per query, into `results/scores.csv`.
 
-**Plots:** nDCG@10 against ms per query (one point per model × depth; the "is it worth the wait?" plot from the outline), and nDCG@10 against mixing weight w.
+**Plots:** nDCG@10 against ms per query (one point per model × depth; the "is it worth the wait?" plot from the outline).
 
 **Rough time budget on the M1:** MiniLM, 3 first stages × 2 datasets × 623 queries × 100 docs ≈ 370k pairs, about 20 to 40 minutes. bge-reranker-base on hybrid only, about 125k pairs, about 30 to 60 minutes. These are guesses; the first 50 queries will tell us the real speed.
 
-**How we will know it worked:** reranking beats the hybrid on SciFact by at least 1 nDCG@10 point, and we can say at which depth the gain stops being worth the extra time. If MiniLM *loses* to the hybrid, that is a real result, not a failure: it shows the domain-mismatch point from the papers, and C3 shows whether mixing fixes it.
+**How we will know it worked:** reranking beats the hybrid on SciFact by at least 1 nDCG@10 point, and we can say at which depth the gain stops being worth the extra time. If MiniLM *loses* to the hybrid, that is a real result, not a failure: it shows the domain-mismatch point from the papers.
 
 **Write-up:** `reports/05_reranking.md`, same style as the fusion report.
 
-## 6. Open questions for you
+## 6. Decisions (Nov 4)
+
+- Run models on the M1's GPU (MPS) for speed; also time one setting on CPU.
+- Rerank BM25, dense and the hybrid. Tuan asked for the hybrid after RRF; our best hybrid is convex, so MiniLM runs over both (cheap, and it shows whether the fusion choice still matters after reranking). That is common practice: BM25 + reranker is the original pattern, dense + reranker is the usual RAG setup, hybrid + reranker is what search vendors now recommend.
+- No paid API for now; the code stays open to adding one (see section 4).
+- Report the reranker alone for now; no score mixing (Nov 4). Mixing is not the industry default (most systems just use the reranker score for the top N), but a known research trick ("score interpolation", e.g. Birch, Yilmaz et al. 2019) that some engines support, e.g. Vespa's phased ranking. It can be added later from the saved scores.
+- Start small: MiniLM first; bge-reranker-base only after MiniLM works. No third model for now.
+
+## 7. Original open questions
 
 1. **CPU or Apple GPU (MPS) for timing?** MPS is several times faster for the cross-encoder. I suggest reporting MPS as the main number and CPU for one setting, so the "CPU-only" scope claim stays true. OK?
 2. **Rerank all three first stages, or only the hybrid?** All three with MiniLM shows how the gain depends on first-stage quality (a nice finding); hybrid only saves about 15 minutes. I suggest all three for MiniLM, hybrid only for bge.

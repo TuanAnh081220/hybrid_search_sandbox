@@ -16,7 +16,7 @@ dependencies = [
     "tqdm>=4.70.1",
 ]
 
-# One `lab` command; `lab --help` lists subcommands (phase 2 adds agent, serve).
+# One `lab` command; `lab --help` lists subcommands (phase 2 adds agent, phase 3 serve).
 [project.scripts]
 lab = "lab.cli:main"
 
