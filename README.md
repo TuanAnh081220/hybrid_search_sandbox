@@ -34,9 +34,10 @@ uv run lab search configs/search/hotpot_hybrid.yaml           # E0: does one sea
 uv run --env-file .env lab agent configs/agents/closed_book.yaml --limit 10   # trial: 10 questions
 uv run --env-file .env lab agent configs/agents/react_hybrid.yaml --workers 6  # E4, all 300
 uv run lab agent configs/agents/react_hybrid.yaml --rescore    # traces -> scores, no LLM calls
+uv run python -m lab.agents.compare ircot_hybrid react_hybrid  # F1 difference with a bootstrap range
 ```
 
-Answer scores go to `results/agents/scores.csv`, every step of every question to
+Answer scores go to `results/agents/scores.csv` (`--limit` trials to `trials.csv`), every step of every question to
 `results/agents/traces/<run>.jsonl`. LLM replies are cached in `cache/llm/`, so a
 rerun is free. Plan: `reports/plans/agents_implementation_plan.md`.
 
@@ -98,7 +99,7 @@ lab/
     evaluate.py    nDCG@10, Recall@100, MRR@10 -> scores.csv
     rankings.py    save/load rankings (TREC format)
     plots.py       plots from tuning results and scores
-  agents/        phase 2: baselines, ReAct, search tool, answer scoring, `lab agent`
+  agents/        phase 2: baselines, ReAct, IRCoT, search tool, answer scoring, `lab agent`
   llm/           phase 2: the LLM client with a disk cache (DeepSeek now, our own server later)
   inference/     phase 3: serving configs and benchmarks
   cli.py         the `lab` command
@@ -112,7 +113,7 @@ results/
   retrieved/     top docs each experiment returned per query (gitignored, rebuilt)
   tuning/        every setting tried while tuning a knob (e.g. fusion.csv)
   plots/         figures used by the reports
-  agents/        scores.csv (answer scores) and traces/<run>.jsonl (every step of every question)
+  agents/        scores.csv (answer scores), trials.csv (--limit runs) and traces/<run>.jsonl (every step of every question)
 cache/           doc embeddings, reranker scores and LLM replies (gitignored, rebuilt)
 ```
 
@@ -132,7 +133,7 @@ Start here if you want the story rather than the code:
 3. [Starting point: BM25 and dense](reports/03_baselines.md)
 4. [Combining them: fusion](reports/04_fusion.md)
 5. [Rereading the top results: reranking](reports/05_reranking.md)
-6. [An LLM that searches: ReAct on HotpotQA](reports/06_agents.md)
+6. [An LLM that searches: ReAct and IRCoT on HotpotQA](reports/06_agents.md)
 
 Reviews of the reranking and agent work: [reranking](reports/reviews/reranker_review.md), [agents](reports/reviews/agents_review.md).
 
@@ -151,7 +152,7 @@ Reviews of the reranking and agent work: [reranking](reports/reviews/reranker_re
 
 Reranking did not clearly beat the hybrid, so hybrid convex alone stays the default. The best result was `bge-reranker-v2-m3` at depth 20 on SciFact: nDCG@10 0.744, within noise of the hybrid, at about 2.7 s per query. Full write-up in `reports/05_reranking.md`.
 
-Agents (300 HotpotQA questions, `deepseek-flash`): ReAct reached F1 0.759 against 0.717 for one search, 0.767 against 0.704 on bridge questions; given the gold paragraphs the LLM reaches 0.810, and from memory alone 0.555. Full write-up in `reports/06_agents.md`.
+Agents (300 HotpotQA questions, `deepseek-flash`): ReAct reached F1 0.759 and IRCoT 0.778, level within the noise, against 0.717 for one search (bridge questions: 0.767, 0.782, 0.704); given the gold paragraphs the LLM reaches 0.810, and from memory alone 0.555. BM25 costs one search 5.9 F1 points but costs an agent almost nothing. Full write-up in `reports/06_agents.md`.
 
 Fusion findings (`results/tuning/fusion.csv`, `results/plots/`; full write-up in `reports/04_fusion.md`):
 

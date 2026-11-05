@@ -192,3 +192,12 @@ def test_limit_run_goes_to_trials_not_scores(tmp_path, monkeypatch):
     cfg = {"name": "cb", "dataset": "fixture", "llm": {"type": "scripted"}, "agent": {"type": "closed-book"}}
     ex.run_agent_experiment(cfg, limit=1)
     assert pd.read_csv(trials)["name"].tolist() == ["cb_n1"] and not scores.exists()
+
+
+def test_paired_bootstrap():
+    from lab.agents.compare import paired_bootstrap
+
+    assert paired_bootstrap([1, 1, 1], [0, 0, 0]) == (1.0, 1.0, 1.0)
+    mean, low, high = paired_bootstrap([1, 0] * 50, [0, 0] * 50)
+    assert mean == 0.5 and 0.39 < low < 0.5 < high < 0.61
+    assert paired_bootstrap([1, 0] * 50, [0, 0] * 50) == (mean, low, high)  # same seed, same range

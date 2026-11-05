@@ -64,4 +64,15 @@ About 10 hours of coding plus 1.5 hours of runs. Cut line: if ReAct has not star
 
 ## After Thursday
 
-IRCoT, then optional Self-Ask, a HyDE query rewriter and an LLM reranker (RankGPT). Phase 3 reruns E2 and E4 on local Qwen by changing only `configs/llm/`.
+Done Nov 5, on branch `phase2-ircot` (results in `reports/06_agents.md`):
+
+- **Timing fix:** a trace's `seconds` now adds up LLM reply times and search times, so replies from the disk cache count. Clock time is kept in `wall_seconds`. Traces also save each reply's `finish_reasons`.
+- **New files:** `lab/agents/ircot.py`, `lab/agents/compare.py` (paired bootstrap of two runs), `configs/agents/single_rag_bm25.yaml`, `single_rag_dense.yaml`, `ircot_hybrid.yaml`, `ircot_bm25.yaml`, `results/agents/trials.csv` (`--limit` runs no longer go in `scores.csv`).
+
+| Run | What it is | Cost (peak, upper bound) |
+| --- | --- | --- |
+| SingleRAG, BM25 and dense | One search with a weaker and a stronger search | $0.14 |
+| E6 | IRCoT with hybrid search | $0.26 |
+| E7 | IRCoT with BM25 | $0.25 |
+
+Next: the 66k-paragraph corpus, then optional Self-Ask, a HyDE query rewriter and an LLM reranker (RankGPT). Phase 3 reruns E2 and E4 on local Qwen by changing only `configs/llm/`.
