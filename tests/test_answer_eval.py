@@ -1,6 +1,6 @@
 """Answer scoring, checked on cases from HotpotQA's official script."""
 
-from lab.agents.evaluate import exact_match, f1, gold_recall, normalize
+from lab.agents.evaluate import exact_match, f1, gold_recall, lenient_match, normalize
 from lab.agents.interface import Trace
 from lab.agents.baselines import parse_answer
 
@@ -40,3 +40,12 @@ def test_parse_answer():
     assert parse_answer("answer: 1966\nanswer: 1970") == "1970"
     assert parse_answer("Paris") == "Paris"
     assert parse_answer(None) == ""
+
+
+def test_lenient_match():
+    assert lenient_match("Bartók", "Béla Viktor János Bartók") == 1.0
+    assert lenient_match("Rumi", "Rumi (30 September 1207 – 17 December 1273), was a poet") == 1.0
+    assert lenient_match("Béla Viktor János Bartók", "Bartók") == 1.0
+    assert lenient_match("no", "no, it is not") == 0.0      # yes/no stays strict
+    assert lenient_match("Art", "Arthur") == 0.0            # whole words only
+    assert lenient_match("", "London") == 0.0

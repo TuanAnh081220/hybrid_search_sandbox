@@ -4,6 +4,11 @@
                 no a/an/the, single spaces)
   F1            word overlap between prediction and gold; yes/no/noanswer must
                 match exactly
+  lenient       1 if one normalized answer contains the other ("Bartók" vs
+                "Béla Viktor János Bartók"); yes/no must still match exactly.
+                HotpotQA golds are sometimes a full name or a whole sentence,
+                which EM and F1 punish. Not an official metric: report it next
+                to EM and F1, never instead of them.
   gold recall   share of the 2 gold paragraphs the agent ever saw (0, 0.5, 1):
                 separates "search failed" from "reading failed"
 """
@@ -46,6 +51,15 @@ def f1(pred: str, gold: str) -> float:
     return 2 * precision * recall / (precision + recall)
 
 
+def lenient_match(pred: str, gold: str) -> float:
+    p, g = normalize(pred), normalize(gold)
+    if not p:
+        return 0.0
+    if p in {"yes", "no"} or g in {"yes", "no"}:
+        return float(p == g)
+    return float(f" {p} " in f" {g} " or f" {g} " in f" {p} ")
+
+
 def gold_recall(trace: Trace, gold_ids) -> float:
     gold = set(gold_ids)
     return len(gold & set(trace.seen_doc_ids)) / len(gold) if gold else 0.0
@@ -62,6 +76,7 @@ def cost_usd(trace: Trace, prices: dict | None) -> float:
 def per_question(trace: Trace, data) -> dict:
     gold = data.answers[trace.qid]
     return {"em": exact_match(trace.prediction, gold), "f1": f1(trace.prediction, gold),
+            "lenient": lenient_match(trace.prediction, gold),
             "gold_recall": gold_recall(trace, data.labels[trace.qid]),
             "type": data.types[trace.qid]}
 
@@ -71,6 +86,7 @@ def summarize(traces: list[Trace], data, name: str, prices: dict | None = None) 
     mean = lambda xs: round(statistics.mean(xs), 4) if xs else None  # noqa: E731
     out = {"dataset": data.name, "name": name, "n": len(traces),
            "em": mean([r["em"] for r in rows]), "f1": mean([r["f1"] for r in rows]),
+           "lenient": mean([r["lenient"] for r in rows]),
            "gold_recall": mean([r["gold_recall"] for r in rows])}
     for kind in ("bridge", "comparison"):
         sub = [r for r in rows if r["type"] == kind]
