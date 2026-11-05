@@ -1,0 +1,6 @@
+# Like E2 (single_rag), but the one search is BM25 alone: does weaker search hurt when there is only one?
+name: single_rag_bm25
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_bm25.yaml
+agent: {type: single-rag, top_k: 5}

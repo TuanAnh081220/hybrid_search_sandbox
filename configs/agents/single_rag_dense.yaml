@@ -1,0 +1,6 @@
+# Like E2 (single_rag), but the one search is dense alone, the best single search on this corpus (E0).
+name: single_rag_dense
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_dense.yaml
+agent: {type: single-rag, top_k: 5}
