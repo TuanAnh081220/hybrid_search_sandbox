@@ -1,0 +1,12 @@
+# Run C1: rerank every saved first stage with MiniLM (no searching).
+# Row names look like hybrid_convex+minilm_d50.
+name: rerank_minilm
+tag: minilm
+datasets: [scifact, nfcorpus]
+inputs: [bm25, dense, hybrid_rrf, hybrid_convex]   # results/retrieved/<dataset>/<input>.trec
+depths: [20, 50, 100]        # scored once at the largest, then cut
+reranker: {type: cross_encoder, model: cross-encoder/ms-marco-MiniLM-L-6-v2, batch_size: 64}
+timing:                      # each depth live, one query at a time
+  input: hybrid_convex
+  queries: 50
+  cpu_depth: 50              # also timed on CPU, so the CPU-only claim stays honest

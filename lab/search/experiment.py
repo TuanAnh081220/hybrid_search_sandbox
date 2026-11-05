@@ -32,6 +32,7 @@ def run_experiment(cfg: dict[str, Any], datasets: list[str] | None = None,
         t0 = time.perf_counter()
         for r in searcher.retrievers:
             r.index(data.corpus)
+        searcher.reranker.index(data.corpus)
         index_s = time.perf_counter() - t0
 
         rankings, lat_ms = {}, []

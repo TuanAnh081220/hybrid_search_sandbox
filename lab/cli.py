@@ -4,7 +4,9 @@
     uv run lab search configs/search/bm25.yaml --datasets scifact
     uv run lab score                                   # re-score saved results
     uv run lab fuse configs/search/tuning/fusion.yaml  # try every fusion setting on saved results
+    uv run lab rerank configs/search/tuning/rerank_minilm.yaml  # rerank saved results at each depth
     uv run lab plot fusion                             # nDCG@10 vs alpha plots
+    uv run lab plot rerank                             # nDCG@10 vs time plots
 
 Outputs go under results/ (see lab/common/paths.py).
 
@@ -47,10 +49,17 @@ def _fuse(args: argparse.Namespace) -> None:
     run_tuning(cfg, datasets=args.datasets)
 
 
-def _plot(args: argparse.Namespace) -> None:
-    from lab.search.plots import fusion_alpha_plots
+def _rerank(args: argparse.Namespace) -> None:
+    from lab.search.rerank_offline import run_rerank
 
-    for path in fusion_alpha_plots():
+    cfg = yaml.safe_load(Path(args.config).read_text())
+    run_rerank(cfg, datasets=args.datasets)
+
+
+def _plot(args: argparse.Namespace) -> None:
+    from lab.search.plots import fusion_alpha_plots, rerank_time_plots
+
+    for path in {"fusion": fusion_alpha_plots, "rerank": rerank_time_plots}[args.what]():
         print(f"wrote {path}")
 
 
@@ -73,8 +82,13 @@ def main() -> None:
     p.add_argument("--datasets", nargs="+", help="override the config's dataset list")
     p.set_defaults(func=_fuse)
 
+    p = sub.add_parser("rerank", help="rerank saved results at every depth in a config, no searching")
+    p.add_argument("config", help="e.g. configs/search/tuning/rerank_minilm.yaml")
+    p.add_argument("--datasets", nargs="+", help="override the config's dataset list")
+    p.set_defaults(func=_rerank)
+
     p = sub.add_parser("plot", help="draw plots from tuning results into results/plots/")
-    p.add_argument("what", choices=["fusion"])
+    p.add_argument("what", choices=["fusion", "rerank"])
     p.set_defaults(func=_plot)
 
     args = ap.parse_args()

@@ -5,7 +5,7 @@ from lab.search.rerankers.interface import Reranker
 
 
 class NoRerank(Reranker):
-    """Identity stage: keeps the first-stage order. CrossEncoderReranker lands Thursday."""
+    """Identity stage: keeps the first-stage order."""
 
     name = "none"
 

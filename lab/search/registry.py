@@ -29,4 +29,5 @@ FUSERS = Registry("fusion", {
 
 RERANKERS = Registry("reranker", {
     "none": f"{_S}.rerankers.none:NoRerank",
+    "cross_encoder": f"{_S}.rerankers.cross_encoder:CrossEncoderReranker",
 })
