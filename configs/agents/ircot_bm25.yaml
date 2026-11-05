@@ -1,0 +1,6 @@
+# IRCoT with BM25 alone: the paper's own setup, and the rival to ReAct BM25 (E5).
+name: ircot_bm25
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_bm25.yaml
+agent: {type: ircot, top_k: 5, max_steps: 8, max_paragraphs: 15}

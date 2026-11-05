@@ -1,0 +1,7 @@
+# IRCoT: our code searches with each reasoning sentence, up to 8 steps and 15 paragraphs (the paper's
+# limits), K = 5 per search to match ReAct and SingleRAG. Same hybrid search as ReAct (E4).
+name: ircot_hybrid
+dataset: hotpotqa-mini
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_hybrid.yaml
+agent: {type: ircot, top_k: 5, max_steps: 8, max_paragraphs: 15}

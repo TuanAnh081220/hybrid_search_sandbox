@@ -13,7 +13,7 @@ from lab.llm.interface import LLM, LLMReply
 
 @dataclass
 class Step:
-    kind: str                       # "search" | "answer" | "error" | "forced_answer"
+    kind: str                       # "search" | "thought" | "answer" | "error" | "forced_answer"
     text: str = ""                  # what the model wrote, or the error message
     query: str | None = None
     doc_ids: list[str] = field(default_factory=list)
@@ -36,7 +36,8 @@ class Trace:
     finish_reasons: list[str] = field(default_factory=list)  # one per LLM reply; "length" = cut off
     model: str = ""                 # as the API reports it
     date: str = ""
-    stop_reason: str = ""           # "answered" | "step_limit" | "error"
+    stop_reason: str = ""           # "answered" | "step_limit" | "no_reasoning" | "error"
+    cot_answer: str = ""            # IRCoT: the answer its reasoning reached ("" if none)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
