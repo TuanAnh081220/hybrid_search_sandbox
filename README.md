@@ -37,6 +37,8 @@ uv run lab agent configs/agents/react_hybrid.yaml --rescore    # traces -> score
 uv run python -m lab.agents.compare ircot_hybrid react_hybrid  # F1 difference with a bootstrap range
 ```
 
+The pooled corpus (same 300 questions, 66,581 paragraphs) uses the `*_pooled.yaml` configs; on macOS run with `OMP_NUM_THREADS=1` (PyTorch and FAISS clash otherwise). Write-up: reports/07_pooled.md.
+
 Answer scores go to `results/agents/scores.csv` (`--limit` trials to `trials.csv`), every step of every question to
 `results/agents/traces/<run>.jsonl`. LLM replies are cached in `cache/llm/`, so a
 rerun is free. Plan: `reports/plans/agents_implementation_plan.md`.
@@ -134,6 +136,7 @@ Start here if you want the story rather than the code:
 4. [Combining them: fusion](reports/04_fusion.md)
 5. [Rereading the top results: reranking](reports/05_reranking.md)
 6. [An LLM that searches: ReAct and IRCoT on HotpotQA](reports/06_agents.md)
+7. [A harder haystack: ReAct and IRCoT on 66k paragraphs](reports/07_pooled.md)
 
 Reviews of the reranking and agent work: [reranking](reports/reviews/reranker_review.md), [agents](reports/reviews/agents_review.md).
 
