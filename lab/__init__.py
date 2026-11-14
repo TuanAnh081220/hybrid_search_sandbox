@@ -8,3 +8,13 @@
 Dependencies point one way: agents use search and inference; search never
 imports agents or inference.
 """
+
+import os
+import sys
+
+# On macOS, PyTorch and FAISS each bring their own OpenMP runtime, and dense search
+# segfaults at the first query when both run multi-threaded. One OpenMP thread avoids
+# it. setdefault: a value set in the shell still wins.
+if sys.platform == "darwin":
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+

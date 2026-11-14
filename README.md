@@ -37,7 +37,7 @@ uv run lab agent configs/agents/react_hybrid.yaml --rescore    # traces -> score
 uv run python -m lab.agents.compare ircot_hybrid react_hybrid  # F1 difference with a bootstrap range
 ```
 
-The pooled corpus (same 300 questions, 66,581 paragraphs) uses the `*_pooled.yaml` configs; on macOS run with `OMP_NUM_THREADS=1` (PyTorch and FAISS clash otherwise). Write-up: reports/07_pooled.md.
+The pooled corpus (same 300 questions, 66,581 paragraphs) uses the `*_pooled.yaml` configs; on macOS the lab sets `OMP_NUM_THREADS=1` itself (PyTorch and FAISS clash otherwise); a value set in the shell still wins. Write-up: reports/07_pooled.md.
 
 Answer scores go to `results/agents/scores.csv` (`--limit` trials to `trials.csv`), every step of every question to
 `results/agents/traces/<run>.jsonl`. LLM replies are cached in `cache/llm/`, so a
