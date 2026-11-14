@@ -1,0 +1,6 @@
+# Block F (pooled corpus): SingleRAG as E2, the same 300 questions searched over ~66k paragraphs.
+name: single_rag_pooled
+dataset: hotpotqa-pooled
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_pooled_hybrid.yaml
+agent: {type: single-rag, top_k: 5}

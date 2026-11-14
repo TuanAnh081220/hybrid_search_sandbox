@@ -1,0 +1,6 @@
+# Block F (pooled corpus): IRCoT with BM25 alone as E7 (the paper's setup), over ~66k paragraphs.
+name: ircot_bm25_pooled
+dataset: hotpotqa-pooled
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_pooled_bm25.yaml
+agent: {type: ircot, top_k: 5, max_steps: 8, max_paragraphs: 15}

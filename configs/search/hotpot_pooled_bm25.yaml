@@ -1,0 +1,11 @@
+# Block F, run F0: phase 1 search on the POOLED HotpotQA corpus (the same 300
+# questions, ~66k paragraphs from all 7,405 dev questions), no LLM. Recall@k = share of the 2 gold paragraphs in the top k;
+# recall@5 is what SingleRAG and each ReAct search see. Same components as bm25.yaml.
+name: hotpot_pooled_bm25
+datasets: [hotpotqa-pooled]
+top_k: 100
+metrics: [recall@2, recall@5, recall@10, ndcg@10]
+retrievers:
+  - type: bm25s        # provider; add others in lab/search/registry.py
+    k1: 0.9
+    b: 0.4

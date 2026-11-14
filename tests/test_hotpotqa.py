@@ -51,3 +51,13 @@ def test_answers_and_types():
     assert data.answers == {"q1": "London", "q2": "yes"}
     assert data.types == {"q1": "bridge", "q2": "comparison"}
     assert data.queries["q2"].startswith("Were Memento")
+
+
+def test_pooled_keeps_the_whole_corpus_but_only_the_chosen_questions():
+    from lab.common.datasets.hotpotqa import restrict
+
+    full = build(ROWS, "fixture")
+    pooled = restrict(full, ["q2"])
+    assert len(pooled.corpus) == len(full.corpus) == 3
+    assert list(pooled.queries) == ["q2"] and set(pooled.labels) == {"q2"}
+    assert pooled.answers == {"q2": "yes"} and pooled.types == {"q2": "comparison"}

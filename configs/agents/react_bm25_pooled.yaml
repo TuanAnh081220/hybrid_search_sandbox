@@ -1,0 +1,6 @@
+# Block F (pooled corpus): ReAct with BM25 alone as E5, over ~66k paragraphs.
+name: react_bm25_pooled
+dataset: hotpotqa-pooled
+llm: configs/llm/deepseek.yaml
+search: configs/search/hotpot_pooled_bm25.yaml
+agent: {type: react, max_steps: 6, top_k: 5}
