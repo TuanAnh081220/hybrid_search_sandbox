@@ -77,6 +77,8 @@ def _index(args: argparse.Namespace) -> None:
 
     cfg = yaml.safe_load(Path(args.config).read_text())
     tiers = [None if t == "all" else int(t) for t in args.tiers] if args.tiers else None
+    if args.dataset:
+        cfg["dataset"] = args.dataset
     csv = run_index_bench(cfg, tiers=tiers)
     print(f"wrote {index_bench_plot(csv, cfg.get('k', 10))}")
 
@@ -119,6 +121,7 @@ def main() -> None:
     p = sub.add_parser("index", help="sweep vector-index settings against exact search: recall, latency, size")
     p.add_argument("config", help="e.g. configs/search/index/hotpot_hnsw.yaml")
     p.add_argument("--tiers", nargs="+", help="override the corpus sizes, e.g. 66581 200000 all")
+    p.add_argument("--dataset", help="override the config's dataset, e.g. hotpotqa-pooled")
     p.set_defaults(func=_index)
 
     args = ap.parse_args()

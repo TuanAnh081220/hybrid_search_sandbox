@@ -93,4 +93,4 @@ def test_run_index_bench_end_to_end(tmp_path, monkeypatch):
     assert (df[(df["index"] == "ivf") & (df.nprobe == 8)]["recall@10"] == 1).all()
     assert set(df[df["index"] == "hnsw"].index_class) == {"IndexHNSWFlat"}
     assert len(list((tmp_path / "cache").glob("fake_*.npy"))) == 1  # vectors cached once, parts removed
-    assert ib.index_bench_plot(tmp_path / "index_bench_t.csv").exists()
+    assert ib.index_bench_plot(tmp_path / "index_bench_t_fake.csv").exists()

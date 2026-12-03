@@ -209,7 +209,7 @@ def run_index_bench(cfg: dict[str, Any], tiers: list[int | None] | None = None) 
                 del store
 
     df = pd.DataFrame(rows)
-    out = TUNING / f"index_bench_{name}.csv"
+    out = TUNING / f"index_bench_{name}_{cfg['dataset']}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out, index=False)
     print(f"wrote {out}")

@@ -4,7 +4,8 @@
 # is the answer key; each HNSW / IVF setting reports recall@10 against it,
 # gold recall@5 and nDCG@10, latency (mean, p50, p95, p99), build time and size.
 #   uv run lab index configs/search/index/hotpot_hnsw.yaml
-#   uv run lab index configs/search/index/hotpot_hnsw.yaml --tiers 66581   # quick run
+#   uv run lab index configs/search/index/hotpot_hnsw.yaml --dataset hotpotqa-pooled --tiers all
+#     (quick run: reuses the pooled corpus's cached vectors, nothing to encode)
 name: hotpot_hnsw
 dataset: hotpotqa-all            # tiers below are prefixes of this corpus
 tiers: [66581, 200000, null]     # null = the whole corpus
