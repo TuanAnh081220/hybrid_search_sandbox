@@ -1,0 +1,24 @@
+# Block G: exact vs approximate vector index (no LLM). The 300 pooled HotpotQA
+# questions over growing corpora: 66,581 dev paragraphs (the pooled corpus the
+# agents used), 200k, and every dev + train paragraph (about 0.5M). FAISS flat
+# is the answer key; each HNSW / IVF setting reports recall@10 against it,
+# gold recall@5 and nDCG@10, latency (mean, p50, p95, p99), build time and size.
+#   uv run lab index configs/search/index/hotpot_hnsw.yaml
+#   uv run lab index configs/search/index/hotpot_hnsw.yaml --tiers 66581   # quick run
+name: hotpot_hnsw
+dataset: hotpotqa-all            # tiers below are prefixes of this corpus
+tiers: [66581, 200000, null]     # null = the whole corpus
+embedder: {type: sentence-transformers, model: BAAI/bge-small-en-v1.5}
+k: 10
+gold_metrics: [recall@5, recall@10, ndcg@10]
+threads: 1                       # search one query at a time on one thread
+build_threads: null              # null = every core
+repeats: 3                       # 300 queries x 3 passes = 900 latency samples per row
+indexes:
+  - index: hnsw
+    hnsw_m: [8, 16, 32]
+    ef_construction: [40, 200]
+    ef_search: [10, 16, 32, 64, 128, 256]   # swept on each built index, no rebuild
+  - index: ivf
+    nlist: null                  # 4 * sqrt(n)
+    nprobe: [1, 2, 4, 8, 16, 32, 64]

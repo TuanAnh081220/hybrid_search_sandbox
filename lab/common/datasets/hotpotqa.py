@@ -14,6 +14,12 @@ The pooled variant keeps the same 300 questions but searches the paragraphs
 of ALL 7,405 dev questions (about 66k): the gold paragraphs now compete with
 ~22 times more look-alikes, so search, and the agent's job, gets harder.
 
+The scaled variants (`hotpotqa-200k`, `hotpotqa-all`) grow that corpus further
+with paragraphs from the train split, for vector-index experiments: the same
+300 questions, the dev paragraphs first, then train paragraphs in a fixed
+shuffled order. Every size is a prefix of the next ("nested tiers"), so a
+smaller corpus is a slice of a bigger one and its vectors can be reused.
+
 Doc ids are a hash of the Wikipedia title: titles contain spaces, and saved
 rankings use the whitespace-separated TREC format.
 """
@@ -85,3 +91,31 @@ def load_hotpotqa_pooled(n: int = 300, seed: int = 0, name: str = "hotpotqa-pool
     """The same n questions as the mini corpus, searched over every dev paragraph (~66k)."""
     ds, idx = _sample(n, seed)
     return restrict(build(ds, name), (str(ds[i]["id"]) for i in idx))
+
+
+def nested_corpus(dev: HotpotQAData, extra: Iterable[Doc], n_docs: int | None, seed: int = 0) -> list[Doc]:
+    """The dev corpus, then extra paragraphs not already in it, in a seeded
+    shuffle, cut at n_docs (None = all). Every size is a prefix of the next."""
+    have = {d.doc_id for d in dev.corpus}
+    rest: dict[str, Doc] = {}
+    for d in extra:
+        if d.doc_id not in have and d.doc_id not in rest:
+            rest[d.doc_id] = d
+    order = sorted(rest)  # dict order depends on the source; sort first so the shuffle is stable
+    random.Random(seed).shuffle(order)
+    corpus = dev.corpus + [rest[i] for i in order]
+    if n_docs is not None and n_docs < len(dev.corpus):
+        raise ValueError(f"n_docs={n_docs} is below the {len(dev.corpus)} dev paragraphs")
+    return corpus[:n_docs] if n_docs is not None else corpus
+
+
+def load_hotpotqa_scaled(n_docs: int | None, n: int = 300, seed: int = 0,
+                         name: str = "hotpotqa-all") -> HotpotQAData:
+    """The pooled questions over a bigger corpus: every dev paragraph plus train
+    paragraphs up to n_docs in total (None = every train paragraph, about 0.5M)."""
+    from datasets import load_dataset
+
+    pooled = load_hotpotqa_pooled(n=n, seed=seed, name=name)
+    train = build(load_dataset(HF_NAME, "distractor", split="train"), "train")
+    pooled.corpus = nested_corpus(pooled, train.corpus, n_docs, seed)
+    return pooled

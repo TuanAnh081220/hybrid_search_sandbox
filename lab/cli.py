@@ -8,6 +8,7 @@
     uv run lab plot fusion                             # nDCG@10 vs alpha plots
     uv run lab plot rerank                             # nDCG@10 vs time plots
     uv run lab agent configs/agents/react_hybrid.yaml --limit 10   # phase 2 agents
+    uv run lab index configs/search/index/hotpot_hnsw.yaml          # exact vs approximate index sweep
 
 Outputs go under results/ (see lab/common/paths.py).
 
@@ -71,6 +72,15 @@ def _agent(args: argparse.Namespace) -> None:
     run_agent_experiment(cfg, limit=args.limit, workers=args.workers, rescore=args.rescore)
 
 
+def _index(args: argparse.Namespace) -> None:
+    from lab.search.index_bench import index_bench_plot, run_index_bench
+
+    cfg = yaml.safe_load(Path(args.config).read_text())
+    tiers = [None if t == "all" else int(t) for t in args.tiers] if args.tiers else None
+    csv = run_index_bench(cfg, tiers=tiers)
+    print(f"wrote {index_bench_plot(csv, cfg.get('k', 10))}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="lab", description="Hybrid search, agents and inference sandbox.")
     sub = ap.add_subparsers(dest="command", required=True, metavar="<command>")
@@ -105,6 +115,11 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=4, help="questions answered in parallel (default 4)")
     p.add_argument("--rescore", action="store_true", help="re-score saved traces, no LLM calls")
     p.set_defaults(func=_agent)
+
+    p = sub.add_parser("index", help="sweep vector-index settings against exact search: recall, latency, size")
+    p.add_argument("config", help="e.g. configs/search/index/hotpot_hnsw.yaml")
+    p.add_argument("--tiers", nargs="+", help="override the corpus sizes, e.g. 66581 200000 all")
+    p.set_defaults(func=_index)
 
     args = ap.parse_args()
     args.func(args)
